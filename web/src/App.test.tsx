@@ -609,7 +609,9 @@ describe('full screen route', () => {
     expect(gridShown()).toBe(true);
   });
 
-  it('hidden grid tiles stop and never reconnect while full screen is open', async () => {
+  // The grid's tiles stop the moment full screen opens (no 5 s overlap), so
+  // full screen gets the browser's decoders: a TV has only a few.
+  it('hidden grid tiles stop at once and never reconnect while full screen is open', async () => {
     await app();
     layout();
     expect(wsTo('fake-tapo')).toHaveLength(1);
@@ -622,15 +624,14 @@ describe('full screen route', () => {
     act(() => tile('Fake Tapo').click());
     await settleOn();
     // same stream as the hidden tile, which played: full screen connects at
-    // once (R21, no 20 s floor) to the same URL, then the tile's socket closes
+    // once (R21, no 20 s floor) to the same URL; the tiles' sockets are
+    // already closed, with no wait for upstream's DISCONNECT_TIMEOUT
     const tapoWs = wsTo('fake-tapo');
     expect(tapoWs).toHaveLength(2);
     expect(tapoWs[1].url).toBe(tapoWs[0].url);
     expect(tapoWs[1].readyState).not.toBe(3);
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); }); // DISCONNECT_TIMEOUT
-    const gridPlayers = [...root.querySelectorAll('.grid cctv-video')] as unknown as { ws: unknown }[];
-    expect(gridPlayers).toHaveLength(3);
-    for (const p of gridPlayers) expect(p.ws).toBeNull();
+    const gridPlayers = () => root.querySelectorAll('.grid cctv-video');
+    expect(gridPlayers()).toHaveLength(0);
     for (const w of [tapoWs[0], ...wsTo('fake-v380'), ...wsTo('third')]) expect(w.readyState).toBe(3);
 
     // V380: grid and full are the same stream; it played, so full screen
@@ -646,13 +647,14 @@ describe('full screen route', () => {
     expect(wsTo('fake-tapo')).toHaveLength(2); // grid tile + the full screen left behind
     expect(wsTo('third')).toHaveLength(1);
     expect(wsTo('fake-v380')).toHaveLength(2);
-    for (const p of gridPlayers) expect(p.ws).toBeNull();
+    expect(gridPlayers()).toHaveLength(0);
 
-    // back to the grid: its players come back on screen
+    // back to the grid: its players come back
     key('Escape');
     await settle();
     layout();
     expect(gridShown()).toBe(true);
+    expect(gridPlayers()).toHaveLength(3);
     expect(wsTo('fake-tapo')).toHaveLength(3);
   });
 });
