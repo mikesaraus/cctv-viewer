@@ -676,7 +676,7 @@ button, input { font: inherit; color: inherit; }
 }
 .fs-zoom button {
   min-width: 36px;
-  height: 36px;
+  height: 36px; /* + 3px padding + 1px border: the bottom pills (zoom, lens, sound) are all 44px */
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
@@ -685,9 +685,15 @@ button, input { font: inherit; color: inherit; }
   line-height: 1;
   cursor: pointer;
 }
-/* a phone: a V380's lens bar takes the bottom middle, so zoom sits above it */
+/* a phone: a V380's lens bar takes the bottom middle, so zoom sits above it (44px pill + 8px) */
 @media (max-width: 639px) {
   .fs.v380 .fs-zoom { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+}
+/* a V380 without sound: zoom centred just above the lens bar, at any width */
+.fs.v380:not(.has-sound) .fs-zoom {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px);
 }
 .fs-zoom .zoom-level { min-width: 56px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .fs-zoom button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
@@ -778,7 +784,8 @@ button, input { font: inherit; color: inherit; }
   border: 1px solid var(--line);
 }
 .fs .lens button {
-  padding: 6px 14px;
+  height: 36px; /* the zoom pill's height */
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -793,16 +800,16 @@ button, input { font: inherit; color: inherit; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 12px 4px 4px;
+  padding: 3px 12px 3px 3px; /* with the 36px button: 44px, the zoom pill's height */
   border-radius: 999px;
   background: rgba(22, 27, 34, 0.85);
   border: 1px solid var(--line);
   touch-action: auto; /* the slider needs its own drag */
 }
-.fs-sound .sound { width: 40px; height: 40px; border: 0; background: transparent; }
+.fs-sound .sound { width: 36px; height: 36px; border: 0; background: transparent; }
 .fs-sound .sound[aria-pressed='true'] { background: var(--accent-strong); }
 .fs-sound input[type='range'] { width: clamp(80px, 22vw, 160px); accent-color: var(--accent); cursor: pointer; }
-.fs-sound:not(:has(input)) { padding-right: 4px; }
+.fs-sound:not(:has(input)) { padding-right: 3px; }
 /* Full screen after 10 s without the mouse or a tap: the lens and sound
    controls and the cursor fade; a move or tap brings them back. */
 .fs .lens, .fs-sound, .fs-zoom { transition: opacity 0.3s; }

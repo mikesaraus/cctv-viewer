@@ -374,6 +374,7 @@ describe('FullScreen sound', () => {
     expect(sound()!.getAttribute('aria-pressed')).toBe('false');
     expect(slider()!.getAttribute('aria-label')).toBe('Volume');
     expect(video().muted).toBe(true);
+    expect(root.querySelector('.fs')!.classList.contains('has-sound')).toBe(true); // zoom keeps the bottom left
   });
 
   it('has no sound controls without audio', () => {
@@ -381,6 +382,8 @@ describe('FullScreen sound', () => {
     settle();
     expect(sound()).toBeNull();
     expect(slider()).toBeNull();
+    // the styles centre the zoom above a V380's lens bar when the right side is empty
+    expect(root.querySelector('.fs')!.classList.contains('has-sound')).toBe(false);
   });
 
   it('turns the sound on and off', () => {
