@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -238,7 +240,7 @@ func TestMigrateConfigCopiesOnce(t *testing.T) {
 	}
 	var logs []string
 	logf := func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }
-	if err := migrateConfig(def, legacy, true, logf); err != nil {
+	if err := migrateConfig(def, legacy, true, false, logf); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(def)
@@ -255,7 +257,7 @@ func TestMigrateConfigCopiesOnce(t *testing.T) {
 	if err := os.WriteFile(legacy, []byte("other tapo 192.168.20.6 \"X\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := migrateConfig(def, legacy, true, logf); err != nil {
+	if err := migrateConfig(def, legacy, true, false, logf); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = os.ReadFile(def)
@@ -271,7 +273,7 @@ func TestMigrateConfigNotWithExplicitPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "mine", "cameras.conf")
-	if err := migrateConfig(path, legacy, false, t.Logf); err != nil {
+	if err := migrateConfig(path, legacy, false, false, t.Logf); err != nil {
 		t.Fatal(err)
 	}
 	cams, err := config.Load(path)
@@ -280,10 +282,36 @@ func TestMigrateConfigNotWithExplicitPath(t *testing.T) {
 	}
 }
 
+// An install that already has a page password lost its camera list only through
+// a mistyped -config: refuse to start rather than come up with no cameras.
+func TestMigrateConfigRefusesMissingExplicitPathOnceSetUp(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "camera.conf") // typo for cameras.conf
+	err := migrateConfig(path, filepath.Join(dir, "none.conf"), false, true, t.Logf)
+	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "-config") {
+		t.Fatalf("err = %v, want a refusal naming %s and -config", err, path)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, iofs.ErrNotExist) {
+		t.Errorf("an empty list was created anyway: %v", err)
+	}
+}
+
+// The default path can't be mistyped: a set-up install with no list there gets an empty one.
+func TestMigrateConfigDefaultPathStillCreatedOnceSetUp(t *testing.T) {
+	dir := t.TempDir()
+	def := filepath.Join(dir, "cfg", "cameras.conf")
+	if err := migrateConfig(def, filepath.Join(dir, "none.conf"), true, true, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(def); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMigrateCreatesEmptyList(t *testing.T) {
 	dir := t.TempDir()
 	def := filepath.Join(dir, "cfg", "cameras.conf")
-	if err := migrateConfig(def, filepath.Join(dir, "none.conf"), true, t.Logf); err != nil {
+	if err := migrateConfig(def, filepath.Join(dir, "none.conf"), true, false, t.Logf); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(def)

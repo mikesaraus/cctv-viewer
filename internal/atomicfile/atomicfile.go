@@ -12,8 +12,10 @@ import (
 )
 
 // Write replaces path with data, mode 0600: it writes a temp file in the same
-// directory (created 0600), fsyncs it, closes it and renames it over path.
-// On any error the old file is untouched and the temp file is removed.
+// directory (created 0600), fsyncs it, closes it, renames it over path and
+// fsyncs the directory, so the new file survives a power cut.
+// On any error before the rename the old file is untouched and the temp file
+// is removed.
 func Write(path string, data []byte) (err error) {
 	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-"+filepath.Base(path)+"-*")
 	if err != nil {
@@ -39,7 +41,20 @@ func Write(path string, data []byte) (err error) {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err = os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	return syncDir(filepath.Dir(path))
+}
+
+// syncDir fsyncs a directory, making a rename in it durable. A variable for tests.
+var syncDir = func(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 // EnsureDir makes sure dir is a private directory: it creates it with mode
