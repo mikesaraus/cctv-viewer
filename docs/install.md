@@ -306,6 +306,8 @@ There is no native Windows version: the app relies on Unix file permissions to k
 | `-go2rtc-api`, `-go2rtc-rtsp`, `-go2rtc-v380-api` | `127.0.0.1:1984`, `127.0.0.1:8554`, `127.0.0.1:1985` | go2rtc's local ports, if those are taken |
 | `-reset-password` | | clear the page password (see below) |
 
+Earlier versions kept `secrets.env` in `~/.config/cctv-viewer` even with `-config` elsewhere (as `install-macos.sh --config-dir` does). Such an install now refuses to start, and says how to fix it: move `secrets.env` next to the camera list, or pass `-secrets` with its old path.
+
 ## Reset the page password
 
 Start the server once with `-reset-password`. It clears the password, keeps cameras and layouts, and keeps running; the page offers first-time setup again. Then stop it and start it normally.

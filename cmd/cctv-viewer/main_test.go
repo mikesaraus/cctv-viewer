@@ -408,3 +408,134 @@ func TestServeStartsWithNoSecrets(t *testing.T) {
 		t.Fatal("serve did not stop")
 	}
 }
+
+// startServe runs the gateway with a fake go2rtc until the page answers.
+// It returns a stop function, or the error if run ended early.
+func startServe(t *testing.T, work string, args ...string) (stop func(), early error) {
+	t.Helper()
+	fake := filepath.Join(work, "go2rtc")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	listen := freeAddr(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, append([]string{"-go2rtc", fake, "-listen", listen, "-run-dir", filepath.Join(work, "run"),
+			"-go2rtc-api", freeAddr(t), "-go2rtc-rtsp", freeAddr(t)}, args...))
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if resp, err := http.Get("http://" + listen + "/api/setup"); err == nil {
+			resp.Body.Close()
+			return func() {
+				cancel()
+				select {
+				case <-done:
+				case <-time.After(10 * time.Second):
+					t.Fatal("serve did not stop")
+				}
+			}, nil
+		}
+		select {
+		case err := <-done:
+			cancel()
+			return nil, err
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	cancel()
+	t.Fatal("serve did not answer")
+	return nil, nil
+}
+
+// -secrets defaults to the camera list's folder, like -layouts and -site: a
+// -config elsewhere must never read or create ~/.config/cctv-viewer/secrets.env.
+func TestServeSecretsDefaultNextToConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	work := t.TempDir()
+	t.Chdir(work)
+	conf := filepath.Join(work, "settings", "cameras.conf")
+	stop, early := startServe(t, work, "-config", conf)
+	if early != nil {
+		t.Fatalf("serve ended early: %v", early)
+	}
+	stop()
+	st, err := os.Stat(filepath.Join(work, "settings", "secrets.env"))
+	if err != nil {
+		t.Fatalf("no secrets.env next to the camera list: %v", err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Errorf("secrets.env mode %v, want 0600", st.Mode().Perm())
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "cctv-viewer", "secrets.env")); !errors.Is(err, iofs.ErrNotExist) {
+		t.Errorf("~/.config/cctv-viewer/secrets.env was touched: %v", err)
+	}
+}
+
+// An install from before this fix (-config elsewhere, its secrets still in
+// ~/.config/cctv-viewer) must not start with a new, empty secrets file: that
+// would offer first-run setup, letting anyone on -settings-from choose the
+// page password. It is refused with how to move the file.
+func TestServeRefusesSecretsLeftAtOldDefault(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	work := t.TempDir()
+	t.Chdir(work)
+	conf := filepath.Join(work, "settings", "cameras.conf")
+	legacy := filepath.Join(home, ".config", "cctv-viewer", "secrets.env")
+	for _, f := range []string{conf, legacy} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stop, early := startServe(t, work, "-config", conf)
+	if stop != nil {
+		stop()
+		t.Fatal("serve started; want a refusal")
+	}
+	want := filepath.Join(work, "settings", "secrets.env")
+	if early == nil || !strings.Contains(early.Error(), legacy) || !strings.Contains(early.Error(), want) || !strings.Contains(early.Error(), "-secrets") {
+		t.Fatalf("err = %v, want a refusal naming %s, %s and -secrets", early, legacy, want)
+	}
+	if _, err := os.Stat(want); !errors.Is(err, iofs.ErrNotExist) {
+		t.Errorf("a new secrets.env was created anyway: %v", err)
+	}
+}
+
+func TestCheckSecretsMoved(t *testing.T) {
+	dir := t.TempDir()
+	touch := func(p string) string {
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	conf, sec, legacy := filepath.Join(dir, "cameras.conf"), filepath.Join(dir, "secrets.env"), filepath.Join(dir, "old.env")
+	none := filepath.Join(dir, "missing")
+	if err := checkSecretsMoved(sec, conf, legacy); err != nil {
+		t.Errorf("fresh folder, nothing anywhere: %v", err)
+	}
+	touch(legacy)
+	if err := checkSecretsMoved(sec, conf, legacy); err != nil {
+		t.Errorf("fresh folder (no camera list yet): %v", err)
+	}
+	touch(conf)
+	if err := checkSecretsMoved(sec, conf, none); err != nil {
+		t.Errorf("no old secrets file: %v", err)
+	}
+	if err := checkSecretsMoved(legacy, conf, legacy); err != nil {
+		t.Errorf("the default folder itself: %v", err)
+	}
+	if err := checkSecretsMoved(sec, conf, legacy); err == nil {
+		t.Error("camera list here, secrets only at the old default: want a refusal")
+	}
+	touch(sec)
+	if err := checkSecretsMoved(sec, conf, legacy); err != nil {
+		t.Errorf("secrets next to the camera list: %v", err)
+	}
+}
