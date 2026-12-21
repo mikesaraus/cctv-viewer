@@ -280,7 +280,7 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
 
   return (
     <div
-      class={`fs ${cam.type} lens-${cam.type === 'v380' ? lens : 'both'}${idle ? ' idle' : ''}${zoomed ? ' zoomed' : ''}${gesture ? ' gesture' : ''}`}
+      class={`fs ${cam.type} lens-${cam.type === 'v380' ? lens : 'both'}${idle ? ' idle' : ''}${zoomed ? ' zoomed' : ''}${gesture ? ' gesture' : ''}${audio ? ' has-sound' : ''}`}
       ref={fsRef}
       onPointerDown={down}
       onPointerMove={move}
