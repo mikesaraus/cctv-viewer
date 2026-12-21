@@ -1,0 +1,15 @@
+# Only the sources go into the build; never local data, builds or secrets.
+.git
+bin/
+build/
+web/node_modules/
+web/dist/
+docs/
+*.env
+*.conf
+!cameras.example.conf
+*.mkv
+*.mp4
+*.jpg
+.DS_Store
+CLAUDE*.md

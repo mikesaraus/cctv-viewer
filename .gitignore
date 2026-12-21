@@ -1,0 +1,32 @@
+# Secrets: camera logins live only on the device (mode 600). Never commit them.
+.env
+*.env
+!*.env.example
+/secrets/
+# go2rtc config is generated at run time (only ${…} placeholders, no passwords)
+go2rtc.yaml
+
+# Binaries and builds (go2rtc, V380Decoder, ffmpeg); download or build, don't commit
+bin/
+decbin/
+build/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+*.tar.gz
+*.tar.xz
+
+# Test captures and snapshots
+*.mkv
+*.mp4
+*.jpg
+/*.ts
+captures/
+
+.DS_Store
+
+# Camera list and secrets live in ~/.config/cctv-viewer; the old repo copy is ignored
+/cameras.conf
+
+# Local notes for the assistant (not published)
+CLAUDE.local.md

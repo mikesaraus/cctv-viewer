@@ -1,0 +1,25 @@
+# CCTV Viewer with Docker Compose. See docs/install.md.
+#   docker compose up -d --build
+# then open http://<this machine's address>:8090 and choose the page password.
+services:
+  cctv-viewer:
+    build: .
+    image: cctv-viewer
+    restart: unless-stopped
+    init: true # reaps the decoder processes go2rtc starts
+    # Linux: host networking lets the app see each visitor's real address,
+    # which decides who may change settings (-settings-from below).
+    # Docker Desktop (Mac, Windows): delete network_mode and use
+    #   ports: ["8090:8090"]
+    # (every visitor then looks like Docker's own address; see docs/install.md).
+    network_mode: host
+    volumes:
+      - config:/config
+    # Extra flags: the networks that may change settings and run first-time
+    # setup (comma-separated CIDRs; this machine is always allowed).
+    command: ["-settings-from", "192.168.0.0/24"]
+    # About 15 MB when nobody watches; more with each camera streaming.
+    mem_limit: 512m
+
+volumes:
+  config:

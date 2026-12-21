@@ -1,0 +1,126 @@
+diff --git a/Program.cs b/Program.cs
+index b5e2ca3..c1dc84f 100644
+--- a/Program.cs
++++ b/Program.cs
+@@ -1,4 +1,5 @@
+-﻿using V380Decoder.src;
++﻿using System.Runtime.InteropServices;
++using V380Decoder.src;
+ 
+ if (args.Length > 0)
+ {
+@@ -131,6 +132,18 @@ if (args.Length > 0)
+          cts.Cancel();
+      };
+ 
++    // SIGTERM (go2rtc's killsignal=15, the gateway's supervisor): cancel and let
++    // Run finish, so the camera connection is closed gently (V380Client
++    // CloseStreamGently). Without Cancel = true .NET exits as soon as the
++    // ProcessExit handlers return and the OS cuts the connection mid-stream,
++    // which can wedge the camera until it is power-cycled.
++    using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
++    {
++        ctx.Cancel = true;
++        Console.Error.WriteLine("[V380] SIGTERM: disconnecting from the camera");
++        cts.Cancel();
++    });
++
+     AppDomain.CurrentDomain.ProcessExit += (sender, e) =>
+     {
+         cts.Cancel();
+diff --git a/src/V380Client.cs b/src/V380Client.cs
+index 0a91a11..c9e9fef 100644
+--- a/src/V380Client.cs
++++ b/src/V380Client.cs
+@@ -1,3 +1,4 @@
++using System.Diagnostics;
+ using System.Net.Sockets;
+ using System.Security.Cryptography;
+ using System.Text;
+@@ -85,8 +86,7 @@ namespace V380Decoder.src
+                 }
+                 finally
+                 {
+-                    Console.Error.WriteLine("[STREAM] Closing connection...");
+-                    streamStream?.Close(); streamClient?.Close();
++                    CloseStreamGently();
+                 }
+             }
+         }
+@@ -203,7 +203,7 @@ namespace V380Decoder.src
+                 sessionId = session;
+                 authTicket = ticket;
+ 
+-                Console.Error.WriteLine($"[AUTH] success ticket={authTicket} deviceVersion={deviceVersion}");
++                Console.Error.WriteLine($"[AUTH] success deviceVersion={deviceVersion}"); // no ticket: logs go to a file
+                 authStream.Close(); authClient.Close();
+                 return 1;
+             }
+@@ -327,8 +327,58 @@ namespace V380Decoder.src
+             return SendData(streamStream, cmd303);
+         }
+ 
++        // Set when the run is cancelled, so ReadExact stops waiting for data.
++        private volatile bool stopping;
++
++        // Ends the stream connection the polite way: FIN first (we send
++        // nothing more), then keep reading and dropping what the camera still
++        // sends until it closes its side or GentleCloseMs passes, then close.
++        // Closing outright while the camera streams leaves it sending into a
++        // dead socket (RST); the V380 sometimes never recovers from that.
++        private const int GentleCloseMs = 3000;
++        private void CloseStreamGently()
++        {
++            var c = streamClient;
++            var s = streamStream;
++            streamClient = null;
++            streamStream = null;
++            if (c == null) return;
++            var sw = Stopwatch.StartNew();
++            string how = "was not connected";
++            try
++            {
++                if (c.Connected)
++                {
++                    c.Client.Shutdown(SocketShutdown.Send);
++                    how = $"camera did not close within {GentleCloseMs} ms";
++                    c.Client.ReceiveTimeout = 200;
++                    var sink = new byte[65536];
++                    long dropped = 0;
++                    while (sw.ElapsedMilliseconds < GentleCloseMs)
++                    {
++                        int n;
++                        try { n = c.Client.Receive(sink); }
++                        catch (SocketException e) when (e.SocketErrorCode == SocketError.TimedOut || e.SocketErrorCode == SocketError.WouldBlock) { continue; }
++                        if (n <= 0) { how = $"camera closed its side, {dropped} bytes dropped"; break; }
++                        dropped += n;
++                    }
++                }
++            }
++            catch (Exception e)
++            {
++                how = $"error: {e.Message}";
++            }
++            finally
++            {
++                try { s?.Close(); } catch { }
++                try { c.Close(); } catch { }
++            }
++            Console.Error.WriteLine($"[STREAM] disconnected in {sw.ElapsedMilliseconds} ms ({how})");
++        }
++
+         public void ReceiveFrames(OutputMode mode, RtspServer rtsp, CancellationToken ct)
+         {
++            using var onCancel = ct.Register(() => stopping = true);
+             bool needDecrypt = deviceVersion > 30;
+ 
+             var videoFrags = new List<byte>();
+@@ -658,6 +708,8 @@ namespace V380Decoder.src
+             var deadline = DateTime.Now.AddSeconds(15);
+             while (tot < cnt)
+             {
++                if (stopping) return tot; // cancelled: the caller's loop ends
++
+                 if (DateTime.Now > deadline)
+                 {
+                     needReconnect = true;

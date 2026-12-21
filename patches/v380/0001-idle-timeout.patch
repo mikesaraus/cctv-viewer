@@ -1,0 +1,28 @@
+diff --git a/src/V380Client.cs b/src/V380Client.cs
+index 9bc3334..d4b1ac1 100644
+--- a/src/V380Client.cs
++++ b/src/V380Client.cs
+@@ -612,15 +612,21 @@ namespace V380Decoder.src
+             var buf = new byte[max];
+             int tot = 0;
+             var deadline = DateTime.UtcNow.AddSeconds(5);
++            var lastData = DateTime.UtcNow;   // fix #14/#17: return after 300 ms idle once data arrived
+             while (DateTime.UtcNow < deadline && tot < max)
+             {
+-                if (s.DataAvailable || tot > 0)
++                if (s.DataAvailable)
+                 {
+                     int n = s.Read(buf, tot, max - tot);
+                     if (n <= 0) break;
+                     tot += n;
++                    lastData = DateTime.UtcNow;
++                }
++                else
++                {
++                    if (tot > 0 && (DateTime.UtcNow - lastData).TotalMilliseconds >= 300) break;
++                    Thread.Sleep(10);
+                 }
+-                else Thread.Sleep(10);
+             }
+             if (tot == 0) return null;
+             var r = new byte[tot];

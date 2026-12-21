@@ -1,0 +1,66 @@
+diff --git a/src/V380Client.cs b/src/V380Client.cs
+index 5bda34c..0a91a11 100644
+--- a/src/V380Client.cs
++++ b/src/V380Client.cs
+@@ -50,11 +50,12 @@ namespace V380Decoder.src
+                 try
+                 {
+                     int auth = GetAuthTicket();
+-                    if (auth == 0) continue;
+-                    if (auth == -1) break;
++                    if (auth == 0) { if (OneShot("connect or auth request failed", 1)) break; continue; }
++                    if (auth == -1) { if (OneShot("login rejected by camera", 2)) break; break; }
+ 
+                     if (!StreamLogin())
+                     {
++                        if (OneShot("stream login failed", 1)) break;
+                         Console.Error.WriteLine("[STREAM] Retrying...");
+                         streamStream?.Close(); streamClient?.Close();
+                         continue;
+@@ -62,11 +63,13 @@ namespace V380Decoder.src
+ 
+                     if (!StartStream())
+                     {
++                        if (OneShot("stream start failed", 1)) break;
+                         Console.Error.WriteLine("[STREAM] Retrying...");
+                         continue;
+                     }
+ 
+                     ReceiveFrames(mode, rtsp, ct);
++                    if (!ct.IsCancellationRequested && OneShot("stream lost", 1)) break;
+                 }
+                 catch (OperationCanceledException)
+                 {
+@@ -77,6 +80,7 @@ namespace V380Decoder.src
+                 {
+                     Console.Error.WriteLine($"[ERROR] Fatal error: {ex.Message}");
+                     Console.Error.WriteLine($"[ERROR] Stack trace: {ex.StackTrace}");
++                    if (OneShot("unexpected error", 1)) break;
+                     Thread.Sleep(3000);
+                 }
+                 finally
+@@ -87,6 +91,16 @@ namespace V380Decoder.src
+             }
+         }
+ 
++        // Video mode (used by our gateway) must never retry on its own: the gateway
++        // owns the retry/login budget. Returns true when the caller must stop.
++        private bool OneShot(string why, int exitCode)
++        {
++            if (mode != OutputMode.Video) return false;
++            Console.Error.WriteLine($"[V380] giving up, no retry in video mode: {why}");
++            Environment.ExitCode = exitCode;
++            return true;
++        }
++
+         public int GetAuthTicket()
+         {
+             try
+@@ -338,6 +352,7 @@ namespace V380Decoder.src
+                     if (needReconnect)
+                     {
+                         Console.Error.WriteLine($"[STREAM] lost, reconnecting... ");
++                        if (OneShot("stream lost", 1)) break;
+                         try { streamStream?.Close(); streamClient?.Close(); } catch { }
+                         if (!StreamLogin()) break;
+                         if (!StartStream()) break;

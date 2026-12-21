@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- CCTV Viewer: a ceiling-mounted bullet camera. Full-bleed background and
+       everything inside the central 80% circle, so it also works as maskable. -->
+  <rect width="512" height="512" fill="#0d1117"/>
+  <rect x="244" y="112" width="124" height="22" rx="8" fill="#8b949e"/>
+  <rect x="292" y="128" width="28" height="84" fill="#8b949e"/>
+  <g transform="rotate(-15 306 214)">
+    <rect x="112" y="198" width="290" height="32" rx="12" fill="#8b949e"/>
+    <rect x="132" y="226" width="250" height="98" rx="18" fill="#e6edf3"/>
+    <rect x="112" y="226" width="42" height="98" rx="12" fill="#2f81f7"/>
+    <circle cx="350" cy="254" r="10" fill="#f85149"/>
+  </g>
+</svg>
