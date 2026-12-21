@@ -450,6 +450,7 @@ export function Grid({
       groups={groups}
       value={group ? group.id : ''}
       total={cams.length}
+      publicId={publicId}
       onChange={chooseGroup}
       onNew={canEdit ? () => chooseGroup(NEW_LAYOUT) : undefined}
     />
