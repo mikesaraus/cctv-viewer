@@ -8,6 +8,7 @@ import { Grid, POLL_MS } from './components/Grid';
 import { SETTLE_MS } from './components/FullScreen';
 import { noteBuild, testing as updateTesting } from './update';
 import { setSiteName, testing as siteTesting } from './site';
+import { fakeFullScreen } from './fullscreen.fake';
 
 type Call = { url: string; method: string };
 let calls: Call[];
@@ -534,6 +535,43 @@ describe('full screen route', () => {
     history.back(); // still one step back to the grid
     await settle();
     expect(gridShown()).toBe(true);
+  });
+
+  // The browser's own full screen (the button in the top bar) is for watching a camera.
+  it('going back to the grid leaves the browser full screen; the next camera keeps it', async () => {
+    const fake = fakeFullScreen();
+    try {
+      await app();
+      act(() => tile('Fake Tapo').click());
+      act(() => (root.querySelector('.fs .fs-full') as HTMLButtonElement).click());
+      expect(fake.enter).toHaveBeenCalledTimes(1);
+      key('ArrowRight');
+      expect(fullLabel()).toBe('Fake V380');
+      expect(fake.exit).not.toHaveBeenCalled();
+      expect(root.querySelector('.fs .fs-full')!.getAttribute('aria-label')).toBe('Exit full screen');
+      history.back();
+      await settle();
+      expect(gridShown()).toBe(true);
+      expect(fake.exit).toHaveBeenCalledTimes(1);
+    } finally {
+      fake.undo();
+    }
+  });
+
+  it('going back to the grid asks nothing of a browser no longer full screen', async () => {
+    const fake = fakeFullScreen();
+    try {
+      await app();
+      act(() => tile('Fake Tapo').click());
+      act(() => (root.querySelector('.fs .fs-full') as HTMLButtonElement).click());
+      act(() => fake.leave()); // Esc: the browser left on its own
+      history.back();
+      await settle();
+      expect(gridShown()).toBe(true);
+      expect(fake.exit).not.toHaveBeenCalled(); // exiting twice would reject
+    } finally {
+      fake.undo();
+    }
   });
 
   it('uses the grid poll for full screen: no second poller, status updates', async () => {

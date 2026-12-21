@@ -35,6 +35,7 @@ import {
   type SettingsCamera,
 } from '../api';
 import { browserEnv, canPlay } from '../codecs';
+import { exitFullScreen } from '../fullscreen';
 import { useIdle } from '../idle';
 import {
   PUBLIC_LAYOUT_KEY,
@@ -354,6 +355,13 @@ export function Grid({
   useEffect(() => {
     if (unknown) onClose();
   }, [unknown]);
+  // Back on the grid: leave the browser's full screen (the full-screen view's button).
+  // Stepping to the next camera keeps a camera open, and keeps it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) exitFullScreen();
+    wasOpen.current = !!open;
+  }, [!!open]);
 
   // Arrange only where Settings may be changed (page password, home network).
   // The settings list also names the cameras switched off, which Arrange on

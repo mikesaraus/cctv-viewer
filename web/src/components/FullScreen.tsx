@@ -11,9 +11,12 @@
 // The Player mounts only once the view has stayed on a camera for
 // SETTLE_MS, so swiping or arrowing through cameras opens no sockets and
 // spends no camera logins on the ones passed over.
+// Where the browser allows it (not iPhone Safari), a button at the end of the
+// top bar fills the screen with the page (fullscreen.ts); the grid leaves it.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DOUBLE_TAP_ZOOM, MAX_ZOOM, NO_ZOOM, pan, pictureIn, zoomAt, type Frame, type View } from '../zoom';
 import type { Camera } from '../api';
+import { canFullScreen, enterFullScreen, exitFullScreen, useFullScreen } from '../fullscreen';
 import { useIdle } from '../idle';
 import { PHONE, useMedia } from '../media';
 import { LENSES, useLens } from '../lens';
@@ -180,6 +183,7 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
   const idle = useIdle(); // the lens and sound controls fade after 10 s without the mouse
   // phones: the top bar is narrow and the camera stamps the time on the video, so no clock
   const phone = useMedia(PHONE);
+  const full = useFullScreen();
   const down = (e: PointerEvent) => {
     // A press on a control is its own, not a drag: capturing it would send
     // the click to this view instead of the button (Chrome, with a mouse).
@@ -300,6 +304,18 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
         <span class="label">{cam.label}</span>
         {!phone && <Clock />}
         <span class={`pill ${status.kind}`}>{status.text}</span>
+        {canFullScreen() && (
+          <button
+            type="button"
+            class="fs-full"
+            aria-label={full ? 'Exit full screen' : 'Full screen'}
+            aria-pressed={full}
+            title={full ? 'Exit full screen' : 'Full screen'}
+            onClick={() => (full ? exitFullScreen() : enterFullScreen())}
+          >
+            <FullIcon out={full} />
+          </button>
+        )}
       </header>
       {error && <p class="detail">{error}</p>}
       <div class="fs-zoom" role="group" aria-label="Zoom" {...stop}>
@@ -358,5 +374,14 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
         </div>
       )}
     </div>
+  );
+}
+
+/** Four corners pointing out (fill the screen) or in (leave it). */
+function FullIcon({ out }: { out: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d={out ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'} />
+    </svg>
   );
 }
