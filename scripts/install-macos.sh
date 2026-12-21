@@ -269,14 +269,11 @@ ifc=$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }')
 ADDR=
 [ -z "$ifc" ] || ADDR=$(ipconfig getifaddr "$ifc" 2>/dev/null || true)
 # An update keeps the page password, cameras and layouts: say so, rather than
-# send the reader to a first-time setup the page won't offer. (The gateway
-# keeps secrets.env in ~/.config/cctv-viewer even with --config-dir.)
+# send the reader to a first-time setup the page won't offer.
 NEXT="Next: open that page from a device on $FROM, choose the page
   password, then add your cameras in Settings."
-for f in "${CONFDIR:-$HOME/.config/$NAME}/secrets.env" "$HOME/.config/$NAME/secrets.env"; do
-  grep -q '^PAGE_PASSWORD_HASH=.' "$f" 2>/dev/null \
-    && { NEXT="Updated: the page password, cameras and layouts are kept."; break; }
-done
+grep -q '^PAGE_PASSWORD_HASH=.' "${CONFDIR:-$HOME/.config/$NAME}/secrets.env" 2>/dev/null \
+  && NEXT="Updated: the page password, cameras and layouts are kept."
 cat <<EOF
 
 CCTV Viewer is running and starts when you log in: http://${ADDR:-<this Mac>}:$PORT

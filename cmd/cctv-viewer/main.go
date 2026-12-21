@@ -214,6 +214,32 @@ func migrateConfig(path, legacyPath string, usingDefault, setUp bool, logf func(
 	return atomicfile.Write(path, config.Format(nil))
 }
 
+// checkSecretsMoved refuses to start an install from before -secrets followed
+// -config: its camera list exists at confPath, but its secrets are still at
+// the old default legacyPath and none are next to the list (secPath). A new,
+// empty secrets file there would offer first-run setup, letting anyone on
+// -settings-from choose the page password. A fresh folder (no camera list
+// yet) and the default folder itself pass.
+func checkSecretsMoved(secPath, confPath, legacyPath string) error {
+	if secPath == legacyPath {
+		return nil
+	}
+	for _, c := range []struct {
+		path string
+		want bool
+	}{{secPath, false}, {confPath, true}, {legacyPath, true}} {
+		_, err := os.Stat(c.path)
+		if err != nil && !errors.Is(err, iofs.ErrNotExist) {
+			return err
+		}
+		if (err == nil) != c.want {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s doesn't exist, but %s does: the secrets file now sits next to the camera list. Move it there (mv %q %q), or keep it where it is with -secrets %s",
+		secPath, legacyPath, legacyPath, secPath, legacyPath)
+}
+
 // goready returns a Deps.Ready that polls go2rtc's /api until it answers 200.
 func goready(api string) func(ctx context.Context) error {
 	return func(ctx context.Context) error {
@@ -249,7 +275,7 @@ func run(ctx context.Context, args []string) error {
 	confPath := flags.String("config", "", "camera list (default ~/.config/cctv-viewer/cameras.conf)")
 	layoutsPath := flags.String("layouts", "", "layout groups file, mode 600 (default layouts.json next to the camera list)")
 	sitePath := flags.String("site", "", "site name file, mode 600 (default site.json next to the camera list)")
-	secPath := flags.String("secrets", "", "secrets file, mode 600 (default ~/.config/cctv-viewer/secrets.env)")
+	secPath := flags.String("secrets", "", "secrets file, mode 600 (default secrets.env next to the camera list)")
 	listen := flags.String("listen", ":8090", "gateway address")
 	go2rtcBin := flags.String("go2rtc", "", "path of the go2rtc binary (required)")
 	decoderBin := flags.String("decoder", "", "path of V380Decoder (required if a V380 camera is enabled)")
@@ -263,17 +289,20 @@ func run(ctx context.Context, args []string) error {
 	runDir := flags.String("run-dir", "", "directory (mode 700) for the generated go2rtc configs and the log (default <user cache dir>/cctv-viewer)")
 	flags.Parse(args)
 	usingDefault := *confPath == ""
-	if usingDefault || *secPath == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return fmt.Errorf("cannot find the home directory (%v); pass -config and -secrets", err)
+	// legacySec: where -secrets defaulted to before it followed -config.
+	legacySec := ""
+	if home, err := os.UserHomeDir(); err == nil {
+		legacySec = filepath.Join(home, ".config", "cctv-viewer", "secrets.env")
+	}
+	if usingDefault {
+		if legacySec == "" {
+			return errors.New("cannot find the home directory; pass -config")
 		}
-		if *confPath == "" {
-			*confPath = filepath.Join(home, ".config", "cctv-viewer", "cameras.conf")
-		}
-		if *secPath == "" {
-			*secPath = filepath.Join(home, ".config", "cctv-viewer", "secrets.env")
-		}
+		*confPath = filepath.Join(filepath.Dir(legacySec), "cameras.conf")
+	}
+	secDefault := *secPath == ""
+	if secDefault {
+		*secPath = filepath.Join(filepath.Dir(*confPath), "secrets.env")
 	}
 	if *runDir == "" {
 		cache, err := os.UserCacheDir()
@@ -324,6 +353,11 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if secDefault && legacySec != "" {
+		if err := checkSecretsMoved(*secPath, *confPath, legacySec); err != nil {
+			return fmt.Errorf("secrets: %w", err)
+		}
+	}
 	sec, err := secrets.EnsureFile(*secPath)
 	if err != nil {
 		return fmt.Errorf("secrets: %w", err)
