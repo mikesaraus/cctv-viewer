@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import type { Camera } from '../api';
+import type { FullScreenProps } from './FullScreen';
 
 class FakeWS extends EventTarget {
   static CONNECTING = 0;
@@ -48,10 +49,10 @@ const cam = (over: Partial<Camera> = {}): Camera => ({
   id: `c${n}`, label: `Cam ${n}`, type: 'tapo', codec: 'h264', grid: `c${n}`, full: `c${n}`,
   reach: 'online', state: 'ok', wait: 0, ...over,
 });
-const show = (c: Camera, playable = true) =>
+const show = (c: Camera, playable = true, extra: Partial<FullScreenProps> = {}) =>
   act(() => render(
     <FullScreen cam={c} playable={playable} now={Date.now()} fetchedAt={Date.now()}
-      onStep={onStep} onClose={onClose} onRefused={() => {}} />,
+      onStep={onStep} onClose={onClose} onRefused={() => {}} {...extra} />,
     root,
   ));
 /** Stays on the camera long enough for its Player to mount. */
@@ -682,5 +683,61 @@ describe('FullScreen full screen button', () => {
       await Promise.resolve();
     });
     expect(toggle()!.getAttribute('aria-label')).toBe('Full screen');
+  });
+});
+
+// Buttons for the next and previous camera: a swipe is easy to miss, and
+// while zoomed a swipe moves the picture instead.
+describe('FullScreen step buttons', () => {
+  const around = { place: 3, total: 12, prev: 'Gate', next: 'Shop' };
+  const prev = () => root.querySelector('.fs-step.prev') as HTMLButtonElement | null;
+  const next = () => root.querySelector('.fs-step.next') as HTMLButtonElement | null;
+  const count = () => root.querySelector('.fs-bar .fs-count')?.textContent ?? null;
+
+  it('step to the previous and next camera, naming where they go', () => {
+    show(cam(), true, { around });
+    expect(prev()!.getAttribute('aria-label')).toBe('Previous camera: Gate');
+    expect(prev()!.getAttribute('title')).toBe('Previous camera: Gate');
+    expect(next()!.getAttribute('aria-label')).toBe('Next camera: Shop');
+    expect(next()!.getAttribute('title')).toBe('Next camera: Shop');
+    act(() => next()!.click());
+    expect(onStep).toHaveBeenLastCalledWith(1);
+    act(() => prev()!.click());
+    expect(onStep).toHaveBeenLastCalledWith(-1);
+    expect(onStep).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('a press on them is not a tap, drag or swipe of the picture', () => {
+    show(cam(), true, { around });
+    act(() => {
+      next()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300, pointerId: 1, isPrimary: true }));
+      next()!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 200, clientY: 300, pointerId: 1, isPrimary: true }));
+    });
+    expect(onStep).not.toHaveBeenCalled(); // no swipe from the press; the click does the step
+  });
+
+  it('show where this camera is in the list', () => {
+    show(cam(), true, { around });
+    expect(count()).toBe('3 / 12');
+    expect(root.querySelector('.fs-bar .fs-count')!.getAttribute('aria-label')).toBe('Camera 3 of 12');
+  });
+
+  it('still step while zoomed in, when a swipe moves the picture', () => {
+    show(cam(), true, { around });
+    act(() => button('Zoom in').click());
+    expect(root.querySelector('.fs')!.classList.contains('zoomed')).toBe(true);
+    act(() => next()!.click());
+    expect(onStep).toHaveBeenCalledWith(1);
+  });
+
+  it('are left out with only one camera, or none known', () => {
+    show(cam(), true, { around: { place: 1, total: 1, prev: 'Same', next: 'Same' } });
+    expect(prev()).toBeNull();
+    expect(next()).toBeNull();
+    expect(count()).toBeNull();
+    show(cam());
+    expect(prev()).toBeNull();
+    expect(count()).toBeNull();
   });
 });
