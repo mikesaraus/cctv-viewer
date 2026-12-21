@@ -37,6 +37,7 @@ HTMLMediaElement.prototype.pause = () => {};
 
 const { FullScreen, SETTLE_MS } = await import('./FullScreen');
 const { resetSound, useSound } = await import('../sound');
+const { fakeFullScreen } = await import('../fullscreen.fake');
 
 let root: HTMLElement;
 let n = 0; // a fresh stream per test: attempts are paced per stream
@@ -611,5 +612,72 @@ describe('FullScreen clock', () => {
     phone = false;
     act(() => listeners.forEach((f) => f()));
     expect(barClock()).not.toBeNull();
+  });
+});
+
+// The browser's own full screen: no address bar or system bars, for phones.
+describe('FullScreen full screen button', () => {
+  let fake: ReturnType<typeof fakeFullScreen> | null = null;
+  afterEach(() => {
+    fake?.undo();
+    fake = null;
+  });
+  const toggle = () => root.querySelector('.fs-bar .fs-full') as HTMLButtonElement | null;
+
+  it('is left out where the browser cannot fill the screen (iPhone Safari)', () => {
+    show(cam());
+    expect(toggle()).toBeNull();
+  });
+
+  it('fills the screen with the whole page, and again leaves it', () => {
+    fake = fakeFullScreen();
+    show(cam());
+    expect(toggle()!.getAttribute('aria-label')).toBe('Full screen');
+    expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
+    act(() => toggle()!.click());
+    // the page, not this view: stepping to the next camera remounts the view and must stay full screen
+    expect(fake.enter).toHaveBeenCalledTimes(1);
+    expect(fake.enter.mock.contexts[0]).toBe(document.documentElement);
+    expect(toggle()!.getAttribute('aria-label')).toBe('Exit full screen');
+    expect(toggle()!.getAttribute('aria-pressed')).toBe('true');
+    act(() => toggle()!.click());
+    expect(fake.exit).toHaveBeenCalledTimes(1);
+    expect(toggle()!.getAttribute('aria-label')).toBe('Full screen');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it('shows full screen when it opens already in it (the next camera)', () => {
+    fake = fakeFullScreen({ on: true });
+    show(cam());
+    expect(toggle()!.getAttribute('aria-label')).toBe('Exit full screen');
+  });
+
+  it('follows the browser leaving full screen on its own', () => {
+    fake = fakeFullScreen({ on: true });
+    show(cam());
+    act(() => fake!.leave());
+    expect(toggle()!.getAttribute('aria-label')).toBe('Full screen');
+  });
+
+  it("works with Safari's webkit names (older iPad)", () => {
+    fake = fakeFullScreen({ prefix: 'webkit' });
+    show(cam());
+    act(() => toggle()!.click());
+    expect(fake.enter).toHaveBeenCalledTimes(1);
+    expect(toggle()!.getAttribute('aria-label')).toBe('Exit full screen');
+    act(() => toggle()!.click());
+    expect(fake.exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a browser that refuses leaves the view as it was', async () => {
+    fake = fakeFullScreen();
+    fake.enter.mockImplementation(() => Promise.reject(new TypeError('not allowed')));
+    show(cam());
+    act(() => toggle()!.click());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(toggle()!.getAttribute('aria-label')).toBe('Full screen');
   });
 });

@@ -725,6 +725,24 @@ button, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .fs-bar .back:hover { background: rgba(255, 255, 255, 0.25); }
+/* the browser's full screen: round like the back button, at the bar's far end */
+.fs-bar .fs-full {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  cursor: pointer;
+}
+.fs-bar .fs-full:hover { background: rgba(255, 255, 255, 0.25); }
+.fs-bar .clock ~ .fs-full { margin-left: 0; } /* the clock already pushes the pill and button right */
 .fs-bar .label {
   min-width: 0;
   overflow: hidden;
