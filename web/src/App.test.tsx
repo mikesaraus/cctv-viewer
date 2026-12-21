@@ -574,6 +574,24 @@ describe('full screen route', () => {
     }
   });
 
+  it('the ‹ › buttons step through the cameras and wrap, like the arrow keys', async () => {
+    await app();
+    act(() => tile('Fake Tapo').click());
+    const count = () => root.querySelector('.fs .fs-count')!.textContent;
+    const btn = (dir: string) => root.querySelector(`.fs .fs-step.${dir}`) as HTMLButtonElement;
+    expect(count()).toBe('1 / 3');
+    expect(btn('prev').getAttribute('aria-label')).toBe('Previous camera: Third'); // wraps
+    expect(btn('next').getAttribute('aria-label')).toBe('Next camera: Fake V380');
+    act(() => btn('next').click());
+    expect(fullLabel()).toBe('Fake V380');
+    expect(location.hash).toBe('#/cam/fake-v380');
+    expect(count()).toBe('2 / 3');
+    act(() => btn('prev').click());
+    act(() => btn('prev').click());
+    expect(fullLabel()).toBe('Third');
+    expect(count()).toBe('3 / 3');
+  });
+
   it('uses the grid poll for full screen: no second poller, status updates', async () => {
     await app('#/cam/fake-tapo');
     expect(cameraFetches()).toBe(1);

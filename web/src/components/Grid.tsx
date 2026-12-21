@@ -415,7 +415,18 @@ export function Grid({
 
   // Full screen steps through this view's cameras (all of them for a camera
   // opened by link that is not in the view).
-  const stepList = (shownCams && open && shownCams.includes(open) ? shownCams : cams ?? []).map((c) => c.id);
+  const stepCams = shownCams && open && shownCams.includes(open) ? shownCams : cams ?? [];
+  const stepList = stepCams.map((c) => c.id);
+  const labelOf = (id: string) => stepCams.find((c) => c.id === id)?.label ?? id;
+  // the full-screen view's ‹ › buttons and its "3 / 12"
+  const around = open && stepList.includes(open.id)
+    ? {
+        place: stepList.indexOf(open.id) + 1,
+        total: stepList.length,
+        prev: labelOf(step(stepList, open.id, -1)),
+        next: labelOf(step(stepList, open.id, 1)),
+      }
+    : undefined;
 
   // ←/→ (and PageUp/PageDown) change page on the grid.
   useEffect(() => {
@@ -625,6 +636,7 @@ export function Grid({
           onRefused={pub ? () => refusedPublic(open.id) : refresh}
           busy={busy[open.id]}
           noSound={pub || minimal}
+          around={around}
         />
       )}
     </>

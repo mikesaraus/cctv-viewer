@@ -749,6 +749,37 @@ button, input { font: inherit; color: inherit; }
 }
 .fs-bar .fs-full:hover { background: rgba(255, 255, 255, 0.25); }
 .fs-bar .clock ~ .fs-full { margin-left: 0; } /* the clock already pushes the pill and button right */
+/* where this camera is in the list: "3 / 12" */
+.fs-bar .fs-count {
+  flex: none;
+  font-size: 0.8rem;
+  color: rgba(230, 237, 243, 0.72);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+/* ‹ › at the side edges, halfway down: the previous and next camera. Only the
+   arrow shows (a shadow keeps it seen on a bright picture); the 44px button
+   around it is the tap target. */
+.fs-step {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  cursor: pointer;
+}
+.fs-step.prev { left: max(8px, env(safe-area-inset-left)); }
+.fs-step.next { right: max(8px, env(safe-area-inset-right)); }
+.fs-step:hover { color: #fff; }
+.fs-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fs-bar .label {
   min-width: 0;
   overflow: hidden;
@@ -812,12 +843,12 @@ button, input { font: inherit; color: inherit; }
 .fs-sound:not(:has(input)) { padding-right: 3px; }
 /* Full screen after 10 s without the mouse or a tap: the lens and sound
    controls and the cursor fade; a move or tap brings them back. */
-.fs .lens, .fs-sound, .fs-zoom { transition: opacity 0.3s; }
+.fs .lens, .fs-sound, .fs-zoom, .fs-step { transition: opacity 0.3s; }
 .fs.idle { cursor: none; }
-.fs.idle .lens, .fs.idle .fs-sound, .fs.idle .fs-zoom { opacity: 0; pointer-events: none; }
-.fs.idle .lens:focus-within, .fs.idle .fs-sound:focus-within, .fs.idle .fs-zoom:focus-within { opacity: 1; pointer-events: auto; }
+.fs.idle .lens, .fs.idle .fs-sound, .fs.idle .fs-zoom, .fs.idle .fs-step { opacity: 0; pointer-events: none; }
+.fs.idle .lens:focus-within, .fs.idle .fs-sound:focus-within, .fs.idle .fs-zoom:focus-within, .fs.idle .fs-step:focus-visible { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .fs .lens, .fs-sound, .fs-zoom, .fs .stage { transition: none; }
+  .fs .lens, .fs-sound, .fs-zoom, .fs-step, .fs .stage { transition: none; }
 }
 
 /* Settings (components/Settings.tsx, CameraForm.tsx, PasswordForm.tsx) */

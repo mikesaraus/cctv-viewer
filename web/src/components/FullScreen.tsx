@@ -11,6 +11,9 @@
 // The Player mounts only once the view has stayed on a camera for
 // SETTLE_MS, so swiping or arrowing through cameras opens no sockets and
 // spends no camera logins on the ones passed over.
+// ‹ and › at the side edges step to the previous and next camera (also while
+// zoomed, when a swipe moves the picture), named with where they go, and the
+// top bar shows where this camera is in the list (3 / 12).
 // Where the browser allows it (not iPhone Safari), a button at the end of the
 // top bar fills the screen with the page (fullscreen.ts); the grid leaves it.
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -54,9 +57,11 @@ export type FullScreenProps = {
   busy?: boolean;
   /** No sound button or volume, always muted (the public page). */
   noSound?: boolean;
+  /** This camera's place in the step list and its neighbours' labels; no step buttons or count without it or with one camera. */
+  around?: { place: number; total: number; prev: string; next: string };
 };
 
-export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onRefused, busy, noSound }: FullScreenProps) {
+export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onRefused, busy, noSound, around }: FullScreenProps) {
   const view = useStreamView(cam, cam.full, playable, now, fetchedAt, onRefused, busy);
   const { status, run, error, player } = view;
   const audio = view.audio && !noSound;
@@ -276,6 +281,7 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
     zoomTo(zoomNow.current.s * Math.exp(-e.deltaY * k), p.x, p.y);
   };
   const zoomed = zoom.s > 1;
+  const steps = around && around.total > 1 ? around : null;
   const stop = { onPointerDown: (e: Event) => e.stopPropagation(), onPointerUp: (e: Event) => e.stopPropagation() };
 
   return (
@@ -302,6 +308,11 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
           ‹
         </button>
         <span class="label">{cam.label}</span>
+        {steps && (
+          <span class="fs-count" aria-label={`Camera ${steps.place} of ${steps.total}`}>
+            {steps.place} / {steps.total}
+          </span>
+        )}
         {!phone && <Clock />}
         <span class={`pill ${status.kind}`}>{status.text}</span>
         {canFullScreen() && (
@@ -318,6 +329,16 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
         )}
       </header>
       {error && <p class="detail">{error}</p>}
+      {steps && (
+        <>
+          <button type="button" class="fs-step prev" aria-label={`Previous camera: ${steps.prev}`} title={`Previous camera: ${steps.prev}`} onClick={() => onStep(-1)} {...stop}>
+            <Chevron d="M15 5l-7 7 7 7" />
+          </button>
+          <button type="button" class="fs-step next" aria-label={`Next camera: ${steps.next}`} title={`Next camera: ${steps.next}`} onClick={() => onStep(1)} {...stop}>
+            <Chevron d="M9 5l7 7-7 7" />
+          </button>
+        </>
+      )}
       <div class="fs-zoom" role="group" aria-label="Zoom" {...stop}>
         <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => step(-1)}>
           <span aria-hidden="true">−</span>
@@ -382,6 +403,14 @@ function FullIcon({ out }: { out: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d={out ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'} />
+    </svg>
+  );
+}
+
+function Chevron({ d }: { d: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d={d} />
     </svg>
   );
 }
