@@ -282,11 +282,16 @@ fi
 ADDR=
 have ip && ADDR=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1)
 [ -n "$ADDR" ] || ADDR=$(hostname -I 2>/dev/null | awk '{ print $1 }')
+# An update keeps the page password, cameras and layouts: say so, rather than
+# send the reader to a first-time setup the page won't offer.
+NEXT="Next: open that page from a device on $FROM, choose the page
+  password, then add your cameras in Settings."
+grep -q '^PAGE_PASSWORD_HASH=.' "$DATA/.config/$NAME/secrets.env" 2>/dev/null \
+  && NEXT="Updated: the page password, cameras and layouts are kept."
 cat <<EOF
 
 CCTV Viewer is running and starts at boot: http://${ADDR:-<this machine>}:$PORT
-  Next: open that page from a device on $FROM, choose the page
-  password, then add your cameras in Settings.
+  $NEXT
   Log:       journalctl -u $NAME -f
   Settings:  $DATA/.config/$NAME (back this folder up)
   Update:    git pull, then run this script again
