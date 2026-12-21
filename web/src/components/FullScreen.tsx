@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { DOUBLE_TAP_ZOOM, MAX_ZOOM, NO_ZOOM, pan, pictureIn, zoomAt, type Frame, type View } from '../zoom';
 import type { Camera } from '../api';
 import { useIdle } from '../idle';
+import { PHONE, useMedia } from '../media';
 import { LENSES, useLens } from '../lens';
 import { canSetVolume, useSound } from '../sound';
 import { Clock } from './Clock';
@@ -177,6 +178,8 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
   }, []);
 
   const idle = useIdle(); // the lens and sound controls fade after 10 s without the mouse
+  // phones: the top bar is narrow and the camera stamps the time on the video, so no clock
+  const phone = useMedia(PHONE);
   const down = (e: PointerEvent) => {
     // A press on a control is its own, not a drag: capturing it would send
     // the click to this view instead of the button (Chrome, with a mouse).
@@ -295,7 +298,7 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
           ‹
         </button>
         <span class="label">{cam.label}</span>
-        <Clock />
+        {!phone && <Clock />}
         <span class={`pill ${status.kind}`}>{status.text}</span>
       </header>
       {error && <p class="detail">{error}</p>}

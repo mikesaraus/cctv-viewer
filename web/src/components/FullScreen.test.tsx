@@ -575,3 +575,41 @@ describe('FullScreen zoom', () => {
     expect(transform()).toBe('');
   });
 });
+
+describe('FullScreen clock', () => {
+  let phone: boolean;
+  let listeners: Set<() => void>;
+  beforeEach(() => {
+    phone = true;
+    listeners = new Set();
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      get matches() {
+        return q === '(max-width: 639px)' && phone;
+      },
+      media: q,
+      addEventListener: (_: string, f: () => void) => listeners.add(f),
+      removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const barClock = () => root.querySelector('.fs-bar .clock');
+  const anyClock = () => root.querySelector('.fs .clock');
+
+  it('on a phone, is left out: the camera stamps the time on the video', () => {
+    show(cam());
+    expect(anyClock()).toBeNull();
+  });
+
+  it('on a wider screen, sits in the top bar', () => {
+    phone = false;
+    show(cam());
+    expect(barClock()).not.toBeNull();
+  });
+
+  it('comes back when the phone is turned or the window widened', () => {
+    show(cam());
+    phone = false;
+    act(() => listeners.forEach((f) => f()));
+    expect(barClock()).not.toBeNull();
+  });
+});
