@@ -112,6 +112,26 @@ describe('view picker', () => {
     expect(tiles()).toEqual(order);
   });
 
+  // A globe in the public badge's pill (Settings → Layouts), so the public layout is known at a glance.
+  it('marks the layout chosen for the public view with a globe', async () => {
+    publicId = 'home';
+    await mount();
+    const globes = [...root.querySelectorAll('.view-menu .view-public')];
+    expect(globes).toHaveLength(1);
+    expect(globes[0].getAttribute('role')).toBe('img');
+    expect(globes[0].getAttribute('aria-label')).toBe('Public view');
+    expect(globes[0].parentElement!.matches('.badge.public')).toBe(true); // the public badge's pill
+    // the tooltip sits on the whole circle: an svg <title> shows only over the globe's thin lines
+    expect(globes[0].parentElement!.getAttribute('title')).toBe('Public view');
+    expect(globes[0].closest('.view-item')!.getAttribute('data-value')).toBe('home');
+    expect(viewNames()).toEqual(['All cameras', 'Store', 'Home', 'New layout']);
+  });
+
+  it('marks nothing while there is no public view', async () => {
+    await mount();
+    expect(root.querySelector('.view-menu .view-public')).toBeNull();
+  });
+
   it('with no groups, offers only All cameras and + New layout', async () => {
     groups = [];
     await mount();

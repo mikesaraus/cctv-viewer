@@ -233,6 +233,9 @@ button, input { font: inherit; color: inherit; }
 .view-item[aria-checked='true'] .view-item-name { font-weight: 600; }
 .view-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .view-item-meta { flex: none; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+/* the public layout's globe, in the "public" badge's pill: icon-sized, never squeezed by a long name */
+.view-item .view-public-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 3px; } /* even padding: a circle round the round icon */
+.view-item .view-public { display: block; color: inherit; } /* the badge's green, not .menu-item svg's grey */
 .view-item.new { color: #79b8ff; }
 .view-item.new .view-check { visibility: visible; color: inherit; }
 /* people watching the public view, after the live count */

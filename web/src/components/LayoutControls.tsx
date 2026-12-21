@@ -151,6 +151,21 @@ function Check() {
   );
 }
 
+/**
+ * The public view's layout: a globe in the "public" badge's pill (Settings →
+ * Layouts), named for screen readers, with a tooltip on the whole circle.
+ */
+function Globe() {
+  return (
+    <span class="badge public view-public-badge" title="Public view">
+      <svg class="view-public" role="img" aria-label="Public view" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+      </svg>
+    </span>
+  );
+}
+
 function Plus() {
   return (
     <svg class="view-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
@@ -160,8 +175,10 @@ function Plus() {
 }
 
 /**
- * The header's View menu: All cameras or one layout, with camera counts and
- * a ✓ on the one shown; "New layout" at the end where layouts can be made.
+ * The header's View menu: All cameras or one layout, with camera counts, a ✓
+ * on the one shown and a globe badge on the public view's layout (the pill of
+ * Settings → Layouts' "public" badge); "New layout" at the end where layouts
+ * can be made.
  */
 export function GroupPicker({
   groups,
@@ -169,10 +186,13 @@ export function GroupPicker({
   total,
   onChange,
   onNew,
+  publicId = '',
 }: {
   groups: { id: string; name: string; cameras?: string[] }[];
   /** The group shown, '' for All cameras. */
   value: string;
+  /** The layout chosen for the public view ('' for none). */
+  publicId?: string;
   /** How many cameras All cameras shows. */
   total?: number;
   onChange: (id: string) => void;
@@ -210,6 +230,7 @@ export function GroupPicker({
             >
               <Check />
               <span class="view-item-name">{r.name}</span>
+              {publicId !== '' && r.id === publicId && <Globe />}
               {r.count !== undefined && <span class="view-item-meta">{plural(r.count)}</span>}
             </button>
           ))}
