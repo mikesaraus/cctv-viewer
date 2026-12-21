@@ -185,12 +185,17 @@ func resetPassword(secPath string, logf func(string, ...any)) error {
 // migrateConfig makes sure the camera list exists at path. With the default
 // path (usingDefault), a missing list is copied once from legacyPath (the
 // old ./cameras.conf in the repo) if that exists; otherwise a missing list
-// is created empty. Nothing existing is ever overwritten.
-func migrateConfig(path, legacyPath string, usingDefault bool, logf func(string, ...any)) error {
+// is created empty. An explicit -config path that is missing on an install
+// that is already set up (setUp: it has a page password) is refused, as it
+// is most likely mistyped. Nothing existing is ever overwritten.
+func migrateConfig(path, legacyPath string, usingDefault, setUp bool, logf func(string, ...any)) error {
 	if _, err := os.Stat(path); err == nil {
 		return nil
 	} else if !errors.Is(err, iofs.ErrNotExist) {
 		return err
+	}
+	if !usingDefault && setUp {
+		return fmt.Errorf("the camera list %s doesn't exist, but this install is already set up: check -config (to start with an empty list, create the file)", path)
 	}
 	if err := atomicfile.EnsureDir(filepath.Dir(path)); err != nil {
 		return err
@@ -331,7 +336,7 @@ func run(ctx context.Context, args []string) error {
 			return fmt.Errorf("secrets: %w", err)
 		}
 	}
-	if err := migrateConfig(*confPath, "cameras.conf", usingDefault, logger.Printf); err != nil {
+	if err := migrateConfig(*confPath, "cameras.conf", usingDefault, sec["PAGE_PASSWORD_HASH"] != "", logger.Printf); err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
 	raw, err := os.ReadFile(*confPath)

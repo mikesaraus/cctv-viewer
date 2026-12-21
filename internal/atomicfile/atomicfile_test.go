@@ -62,3 +62,27 @@ func TestEnsureDir(t *testing.T) {
 		t.Error("0755 dir accepted")
 	}
 }
+
+// After the rename, the directory is fsynced too, so the new name survives a
+// power cut (SD cards on small boards).
+func TestAtomicWriteSyncsTheDirectoryAfterTheRename(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "f")
+	var synced []string
+	old := syncDir
+	syncDir = func(d string) error {
+		b, err := os.ReadFile(p)
+		if err != nil || string(b) != "new" {
+			t.Errorf("directory synced before the rename: %q %v", b, err)
+		}
+		synced = append(synced, d)
+		return nil
+	}
+	defer func() { syncDir = old }()
+	if err := Write(p, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	if len(synced) != 1 || synced[0] != dir {
+		t.Errorf("synced %q, want [%s]", synced, dir)
+	}
+}
