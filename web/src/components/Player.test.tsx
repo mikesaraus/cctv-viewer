@@ -414,6 +414,22 @@ describe('Player off screen (polish round)', () => {
     expect(FakeWS.all).toHaveLength(2);
   });
 
+  // A stopped <video> keeps its MediaSource, and so a hardware decoder, until
+  // load() empties it: a TV browser (Samsung Tizen) has only a few.
+  it('empties the video when it goes off screen, freeing its decoder', () => {
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load');
+    mount();
+    show(true);
+    last().open();
+    const v = (root.querySelector('cctv-video') as unknown as { video: HTMLVideoElement }).video;
+    load.mockClear();
+    show(false);
+    vi.advanceTimersByTime(5_000); // upstream DISCONNECT_TIMEOUT
+    expect(load.mock.contexts).toContain(v);
+    expect(v.hasAttribute('src')).toBe(false);
+    load.mockRestore();
+  });
+
   it('stops observing on unmount', () => {
     mount();
     act(() => render(null, root));
@@ -447,6 +463,17 @@ describe('Player sound', () => {
     expect(onAudio).toHaveBeenLastCalledWith(false);
   });
 
+  it('empties the video when it is removed, freeing its decoder', () => {
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load');
+    mount();
+    last().open();
+    const v = video();
+    load.mockClear();
+    act(() => render(null, root));
+    expect(load.mock.contexts).toContain(v);
+    load.mockRestore();
+  });
+
   it('applies the muted and volume props without reconnecting', () => {
     mount({ muted: false, volume: 0.3 });
     expect(video().muted).toBe(false);
@@ -474,11 +501,11 @@ describe('Tile controls', () => {
     reach: 'online', state: 'ok', wait: 0,
   });
   const onOpen = vi.fn();
-  const tilesWith = (quiet: boolean, ...cams: Camera[]) =>
+  const tilesWith = (paused: boolean, ...cams: Camera[]) =>
     act(() => render(
       <>
         {cams.map((c) => (
-          <Tile key={c.id} cam={c} playable quiet={quiet} now={Date.now()} fetchedAt={Date.now()} onLive={() => {}} onRefused={() => {}} onOpen={onOpen} />
+          <Tile key={c.id} cam={c} playable paused={paused} now={Date.now()} fetchedAt={Date.now()} onLive={() => {}} onRefused={() => {}} onOpen={onOpen} />
         ))}
       </>,
       root,
@@ -535,18 +562,32 @@ describe('Tile controls', () => {
     expect(videoOf(b).muted).toBe(false);
   });
 
-  // The grid stays mounted (hidden) under full screen and its players run
-  // for up to 5 s more: they must not play the camera's sound twice.
-  it('a quiet tile stays muted while its camera has sound on', () => {
+  // The grid stays mounted (hidden) under full screen. Its tiles stop at once,
+  // so full screen gets the browser's decoders (a TV has only a few) and the
+  // camera's sound never plays twice.
+  it('a paused tile drops its player and closes its stream at once', () => {
     const id = `q${stream}`;
     tiles(cam('tapo', id));
     answer(last(), MSE_AUDIO);
-    act(() => sound(id)!.click());
-    expect(videoOf(id).muted).toBe(false);
     tilesWith(true, cam('tapo', id));
-    expect(videoOf(id).muted).toBe(true);
-    expect(FakeWS.all).toHaveLength(1); // same player, no reconnect
-    expect(sound(id)!.getAttribute('aria-pressed')).toBe('true'); // the camera's sound stays on
+    expect(root.querySelector(`[data-cam="${id}"] cctv-video`)).toBeNull();
+    expect(last().readyState).toBe(FakeWS.CLOSED);
+  });
+
+  it('a paused tile that was live reconnects at once and keeps its sound setting', () => {
+    const id = `r${stream}`;
+    tiles(cam('tapo', id));
+    answer(last(), MSE_AUDIO);
+    act(() => {
+      videoOf(id).dispatchEvent(new Event('playing'));
+    });
+    act(() => sound(id)!.click());
+    tilesWith(true, cam('tapo', id));
+    tiles(cam('tapo', id));
+    expect(FakeWS.all).toHaveLength(2); // R21: it had played, no 20 s floor
+    answer(last(), MSE_AUDIO);
+    expect(sound(id)!.getAttribute('aria-pressed')).toBe('true');
+    expect(videoOf(id).muted).toBe(false);
   });
 
   it('marks the V380 lens buttons as hover controls', () => {

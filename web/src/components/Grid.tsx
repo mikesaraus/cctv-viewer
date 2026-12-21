@@ -590,7 +590,7 @@ export function Grid({
               busy={busy[cam.id]}
               noSound={pub}
               onOpen={onOpen}
-              quiet={!!open} // hidden under full screen: its sound plays there
+              paused={!!open} // hidden under full screen: it plays there
             />
           ))}
         </main>

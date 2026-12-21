@@ -22,8 +22,9 @@
 // an error frame other than "producer reconnecting" (ruling R24), kept per
 // stream so a remounted player honours it too)
 // before the next attempt; no attempts while the tab is hidden or the player
-// is off screen (our own IntersectionObserver replaces upstream's); and
-// events for the tile.
+// is off screen (our own IntersectionObserver replaces upstream's); emptying
+// the <video> when it stops, so the browser frees its decoder; and events for
+// the tile.
 import { useEffect, useRef } from 'preact/hooks';
 import { VideoRTC } from '../vendor/video-rtc.js';
 import { hasAudio } from '../codecs';
@@ -151,6 +152,11 @@ class CctvVideo extends VideoRTC {
     this.clearDefer();
     this.idle = true;
     super.ondisconnect();
+    // Upstream only removes the src attribute, which leaves the <video> holding
+    // its MediaSource and so a hardware decoder. A TV browser (Samsung Tizen)
+    // has only a few: without load() every stop (off screen, full screen,
+    // hidden tab) used one up until no tile could play.
+    this.video?.load();
   }
 
   /** Ends the stream for good (the element is about to be removed). */

@@ -38,6 +38,7 @@ export function useStreamView(
   fetchedAt: number, // ms, when cam was fetched (cam.wait counts from here)
   onRefused: () => void,
   busy = false, // public page: the viewer cap refused this stream
+  paused = false, // no player (the grid, hidden under full screen)
 ): StreamView {
   const [playing, setPlaying] = useState(false);
   const since = useRef(0); // ms: player (re)started or stalled
@@ -50,7 +51,7 @@ export function useStreamView(
   // Whether the player runs doesn't depend on the no-video time (novideo and
   // connecting both run), so decide that first and restart the clock when a
   // player comes back (from busy, offline…), before computing the status.
-  const run = wantsPlayer(tileStatus(shown, playable, playing, 0, error), playable);
+  const run = !paused && wantsPlayer(tileStatus(shown, playable, playing, 0, error), playable);
   if (run && !ran.current) since.current = Date.now();
   ran.current = run;
   const secondsWithoutVideo = playing ? 0 : Math.max(0, (now - since.current) / 1000);
@@ -100,16 +101,20 @@ export type TileProps = {
   onRefused: () => void;
   /** Tap: open this camera full screen. */
   onOpen?: (id: string) => void;
-  /** Keep this tile's player muted whatever its sound setting (the grid is hidden under full screen). */
-  quiet?: boolean;
+  /**
+   * No player: the grid is hidden under full screen. It stops at once, so full
+   * screen gets the browser's decoders (a TV has only a few) and the camera's
+   * sound never plays twice; it reconnects when the grid shows again.
+   */
+  paused?: boolean;
   /** The public page's viewer cap refused this stream. */
   busy?: boolean;
   /** No sound button, always muted (the public page: its streams carry no sound). */
   noSound?: boolean;
 };
 
-export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen, quiet, busy, noSound }: TileProps) {
-  const view = useStreamView(cam, cam.grid, playable, now, fetchedAt, onRefused, busy);
+export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen, paused, busy, noSound }: TileProps) {
+  const view = useStreamView(cam, cam.grid, playable, now, fetchedAt, onRefused, busy, paused);
   const { status, run, error, player } = view;
   const audio = view.audio && !noSound;
   const [lens, setLens] = useLens(cam.id, cam.lens ?? 'both');
@@ -135,7 +140,7 @@ export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen,
       })}
     >
       {run && (
-        <Player {...player} muted={quiet || noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
+        <Player {...player} muted={noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
       )}
       <figcaption>
         <span class="label">{cam.label}</span>
