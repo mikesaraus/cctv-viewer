@@ -659,6 +659,63 @@ describe('full screen route', () => {
   });
 });
 
+// /minimal, for a TV browser that decodes one video at a time and can't play
+// the Tapo's FLAC audio: the grid plays nothing, full screen plays one camera
+// with video only.
+describe('/minimal page', () => {
+  // own streams: a player paces attempts per stream across tests
+  const mTapo = { ...tapo, id: 'min-tapo', label: 'Min Tapo', grid: 'min-tapo', full: 'min-tapo' };
+  const mV380 = { ...v380, id: 'min-v380', label: 'Min V380', grid: 'min-v380', full: 'min-v380' };
+  beforeEach(() => {
+    camerasBody = JSON.stringify([mTapo, mV380]);
+    FakeWS.all = [];
+    FakeIO.all = [];
+    vi.stubGlobal('WebSocket', FakeWS);
+    vi.stubGlobal('IntersectionObserver', FakeIO);
+    vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    HTMLMediaElement.prototype.pause = () => {};
+  });
+  afterEach(() => {
+    history.replaceState(null, '', '/');
+  });
+  const minimal = async () => {
+    history.replaceState(null, '', '/minimal');
+    act(() => render(<App />, root));
+    await flush();
+    layout();
+  };
+
+  it('shows the cameras without playing any', async () => {
+    await minimal();
+    expect(root.querySelectorAll('.tile')).toHaveLength(2);
+    expect(root.querySelectorAll('cctv-video')).toHaveLength(0);
+    expect(FakeWS.all).toHaveLength(0);
+    expect(tile('Min Tapo').querySelector('.pill')!.textContent).toBe('Select to view');
+    expect(root.querySelector('.bar .count')!.textContent).toBe('2 cameras');
+  });
+
+  it('plays one camera full screen, video only, and nothing back on the grid', async () => {
+    await minimal();
+    act(() => tile('Min Tapo').click());
+    await settleOn();
+    expect(fullLabel()).toBe('Min Tapo');
+    const players = root.querySelectorAll('cctv-video');
+    expect(players).toHaveLength(1);
+    expect((players[0] as unknown as { media: string }).media).toBe('video');
+    expect(FakeWS.all).toHaveLength(1);
+    expect(root.querySelector('.fs-sound')).toBeNull();
+
+    key('Escape');
+    await settle();
+    layout();
+    expect(gridShown()).toBe(true);
+    expect(root.querySelectorAll('cctv-video')).toHaveLength(0);
+    expect(FakeWS.all[0].readyState).toBe(3);
+    expect(location.pathname).toBe('/minimal');
+  });
+});
+
 // Task 12c: the V380 grid tile shows the lens chosen for the camera, in the
 // grid or in full screen (same localStorage key), with CSS only.
 describe('V380 lens on the grid tile', () => {

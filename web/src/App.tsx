@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { logout } from './api';
-import { Grid } from './components/Grid';
+import { Grid, isMinimalPath } from './components/Grid';
 import { Login } from './components/Login';
 import { PublicView, isPublicPath } from './components/PublicView';
 import { Settings } from './components/Settings';
@@ -29,6 +29,7 @@ export function App() {
 
 function Routes() {
   const [isPublic] = useState(() => isPublicPath(location.pathname));
+  const [isMinimal] = useState(() => isMinimalPath(location.pathname));
   const [view, setView] = useState<'grid' | 'login' | 'setup'>('grid');
   const [inSettings, setInSettings] = useState(() => isSettingsHash(location.hash));
   const [camId, setCamId] = useState(() => camFromHash(location.hash));
@@ -148,6 +149,7 @@ function Routes() {
       onClose={close}
       arrange={arrangeId}
       onArrangeOpened={() => setArrangeId(null)}
+      mode={isMinimal ? 'minimal' : undefined}
     />
   );
 }

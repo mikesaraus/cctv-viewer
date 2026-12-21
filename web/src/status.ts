@@ -3,7 +3,8 @@ import type { Camera } from './api';
 
 export type TileKind =
   | 'live' | 'connecting' | 'reconnecting' | 'offline' | 'asleep' | 'busy' | 'rejected'
-  | 'waiting' | 'unsupported' | 'novideo' | 'error';
+  | 'waiting' | 'unsupported' | 'novideo' | 'error'
+  | 'select'; // /minimal: a still tile whose camera can be viewed
 
 export type TileStatus = { kind: TileKind; text: string };
 

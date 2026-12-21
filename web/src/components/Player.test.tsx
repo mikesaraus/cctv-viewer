@@ -474,6 +474,20 @@ describe('Player sound', () => {
     load.mockRestore();
   });
 
+  // A Samsung TV browser can't play a Tapo stream with its FLAC audio: the
+  // /minimal page asks go2rtc for video only.
+  it('asks go2rtc for video only when audio is off', () => {
+    type Media = { media: string; codecs: (ok: (t: string) => boolean) => string };
+    mount({ audio: false });
+    const el = root.querySelector('cctv-video') as unknown as Media;
+    expect(el.media).toBe('video');
+    expect(el.codecs(() => true)).not.toMatch(/flac|mp4a|opus/);
+    expect(el.codecs(() => true)).toMatch(/avc1/);
+    act(() => render(null, root));
+    mount();
+    expect((root.querySelector('cctv-video') as unknown as Media).media).toBe('video,audio');
+  });
+
   it('applies the muted and volume props without reconnecting', () => {
     mount({ muted: false, volume: 0.3 });
     expect(video().muted).toBe(false);
@@ -588,6 +602,34 @@ describe('Tile controls', () => {
     answer(last(), MSE_AUDIO);
     expect(sound(id)!.getAttribute('aria-pressed')).toBe('true');
     expect(videoOf(id).muted).toBe(false);
+  });
+
+  // /minimal: tiles never play (a TV decodes one video at a time).
+  it('a still tile has no player and invites a tap', () => {
+    const id = `s${stream}`;
+    act(() => render(
+      <Tile cam={cam('tapo', id)} playable still now={Date.now()} fetchedAt={Date.now()} onLive={() => {}} onRefused={() => {}} onOpen={onOpen} />,
+      root,
+    ));
+    vi.advanceTimersByTime(60_000);
+    act(() => render(
+      <Tile cam={cam('tapo', id)} playable still now={Date.now()} fetchedAt={Date.now()} onLive={() => {}} onRefused={() => {}} onOpen={onOpen} />,
+      root,
+    ));
+    expect(root.querySelector('cctv-video')).toBeNull();
+    expect(FakeWS.all).toHaveLength(0);
+    expect(root.querySelector('.pill')!.textContent).toBe('Select to view');
+    expect(root.querySelector('.tile .play')).not.toBeNull();
+  });
+
+  it("a still tile still shows a camera that can't be viewed", () => {
+    const id = `o${stream}`;
+    act(() => render(
+      <Tile cam={{ ...cam('tapo', id), reach: 'offline' }} playable still now={Date.now()} fetchedAt={Date.now()} onLive={() => {}} onRefused={() => {}} />,
+      root,
+    ));
+    expect(root.querySelector('.pill')!.textContent).toBe('Offline');
+    expect(root.querySelector('.tile .play')).toBeNull();
   });
 
   it('marks the V380 lens buttons as hover controls', () => {

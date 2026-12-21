@@ -219,6 +219,11 @@ export type PlayerProps = {
   onAudio?: (has: boolean) => void;
   /** The browser muted a player that should have sound (autoplay blocked). */
   onAutoMuted?: () => void;
+  /**
+   * Ask go2rtc for the audio track (default true). Off where the page never
+   * plays sound: a Samsung TV browser can't play a Tapo stream with its FLAC.
+   */
+  audio?: boolean;
 };
 
 export function Player(props: PlayerProps) {
@@ -237,8 +242,9 @@ export function Player(props: PlayerProps) {
     v.mode = 'mse';
     // Always ask for audio, even while muted: a consumer that asks for it
     // later makes go2rtc log in to the camera again to add the track
-    // (docs/superpowers/specs/2026-12-20-tapo-sound-design.md).
-    v.media = 'video,audio';
+    // (docs/superpowers/specs/2026-12-20-tapo-sound-design.md). Only a page
+    // that never plays sound (/public, /minimal) asks for video alone.
+    v.media = props.audio === false ? 'video' : 'video,audio';
     v.visibilityCheck = true; // tab hidden: disconnect after 5 s
     v.visibilityThreshold = 0; // off screen: our observer (see oninit) does it
     v.holdUntil = props.holdUntil ?? 0;

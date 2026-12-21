@@ -505,6 +505,24 @@ button, input { font: inherit; color: inherit; }
 .tile[role='button']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tile .player, .tile cctv-video { position: absolute; inset: 0; display: block; }
 .tile video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+/* /minimal: a still tile's play button (Tile.tsx), centred; brighter on hover or focus */
+.tile .play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding-left: 4px; /* the triangle's visual centre */
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.4rem;
+  pointer-events: none;
+}
+.tile:hover .play, .tile:focus-visible .play { background: var(--accent); color: #fff; }
 .tile.v380 video { object-fit: contain; } /* two lenses stacked: letterbox */
 /* V380 lens (lens.ts): crop the 16:9 tile to one lens, CSS only */
 .tile.v380.lens-top video { object-fit: cover; object-position: top; }

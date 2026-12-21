@@ -290,7 +290,7 @@ export function FullScreen({ cam, playable, now, fetchedAt, onStep, onClose, onR
         style={{ transform: zoomed ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` : '' }}
       >
         {run && settled && (
-          <Player {...player} muted={noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
+          <Player {...player} audio={!noSound} muted={noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
         )}
       </div>
       <header class="fs-bar">
