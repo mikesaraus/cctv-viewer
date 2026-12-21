@@ -139,8 +139,12 @@ export type GridProps = {
   onSwitch?: (id: string) => void;
   /** Back to the grid (Esc, back button, or openId is not a camera). */
   onClose?: () => void;
-  /** The /public page (see the top of this file). */
-  mode?: 'public';
+  /**
+   * The /public page (see the top of this file), or /minimal: no video in the
+   * grid and video only in full screen, for a TV browser that decodes one
+   * video at a time and can't play the Tapo's FLAC audio.
+   */
+  mode?: 'public' | 'minimal';
   /** Open Arrange on this layout once it is known (Settings → Layouts → Edit). */
   arrange?: string | null;
   /** The arrange request was handled (opened, or the layout is gone). */
@@ -148,6 +152,9 @@ export type GridProps = {
 };
 
 const noop = () => {};
+
+/** The /minimal page (GridProps.mode). */
+export const isMinimalPath = (path: string) => /^\/minimal\/?$/.test(path);
 
 export function Grid({
   onSignedOut,
@@ -163,6 +170,7 @@ export function Grid({
   onArrangeOpened = noop,
 }: GridProps) {
   const pub = mode === 'public';
+  const minimal = mode === 'minimal';
   const site = useSiteName();
   const [pubInfo, setPubInfo] = useState<{ name: string; layout: Layout } | null>(null);
   const [noView, setNoView] = useState(false);
@@ -454,7 +462,7 @@ export function Grid({
           <div class="bar-title">
             <h1>{site}</h1>
             <span class="count">
-              {shownCams ? `${liveCount} of ${shownCams.length} live` : ''}
+              {shownCams ? (minimal ? `${shownCams.length} cameras` : `${liveCount} of ${shownCams.length} live`) : ''}
               {!pub && publicViewers > 0 && <PublicViewers n={publicViewers} />}
             </span>
           </div>
@@ -588,7 +596,8 @@ export function Grid({
               onLive={onLive}
               onRefused={pub ? () => refusedPublic(cam.id) : refresh}
               busy={busy[cam.id]}
-              noSound={pub}
+              noSound={pub || minimal}
+              still={minimal}
               onOpen={onOpen}
               paused={!!open} // hidden under full screen: it plays there
             />
@@ -606,7 +615,7 @@ export function Grid({
           onClose={onClose}
           onRefused={pub ? () => refusedPublic(open.id) : refresh}
           busy={busy[open.id]}
-          noSound={pub}
+          noSound={pub || minimal}
         />
       )}
     </>

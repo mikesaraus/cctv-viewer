@@ -109,13 +109,19 @@ export type TileProps = {
   paused?: boolean;
   /** The public page's viewer cap refused this stream. */
   busy?: boolean;
-  /** No sound button, always muted (the public page: its streams carry no sound). */
+  /** No sound button, always muted, video only (/public and /minimal: no sound there). */
   noSound?: boolean;
+  /** Never plays: /minimal, for a TV that decodes one video at a time. */
+  still?: boolean;
 };
 
-export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen, paused, busy, noSound }: TileProps) {
-  const view = useStreamView(cam, cam.grid, playable, now, fetchedAt, onRefused, busy, paused);
-  const { status, run, error, player } = view;
+export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen, paused, busy, noSound, still }: TileProps) {
+  const view = useStreamView(cam, cam.grid, playable, now, fetchedAt, onRefused, busy, paused || still);
+  const { run, error, player } = view;
+  // A still tile whose camera could play invites a tap; one that can't
+  // (offline, asleep, busy…) says why, as a playing tile would.
+  const invite = still && wantsPlayer(view.status, playable);
+  const status: TileStatus = invite ? { kind: 'select', text: 'Select to view' } : view.status;
   const audio = view.audio && !noSound;
   const [lens, setLens] = useLens(cam.id, cam.lens ?? 'both');
   const sound = useSound(cam.id);
@@ -140,8 +146,9 @@ export function Tile({ cam, playable, now, fetchedAt, onLive, onRefused, onOpen,
       })}
     >
       {run && (
-        <Player {...player} muted={noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
+        <Player {...player} audio={!noSound} muted={noSound || !sound.on} volume={sound.volume} onAutoMuted={() => sound.setOn(false)} />
       )}
+      {invite && <span class="play" aria-hidden="true">▶</span>}
       <figcaption>
         <span class="label">{cam.label}</span>
         <span class={`pill ${status.kind}`}>{status.text}</span>
