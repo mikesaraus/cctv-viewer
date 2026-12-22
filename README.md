@@ -1,6 +1,17 @@
 # CCTV Viewer
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)
+![Preact + TypeScript](https://img.shields.io/badge/web-Preact%20%2B%20TypeScript-673AB8?logo=preact&logoColor=white)
+![Runs on Linux, macOS and Docker](https://img.shields.io/badge/runs%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20Docker-555)
+![Cameras: Tapo and V380](https://img.shields.io/badge/cameras-Tapo%20%C2%B7%20V380-2ea44f)
+
 Watch your Tapo and V380 Wi-Fi cameras live in any web browser on your own network: a camera grid, full screen with zoom, layouts, and an optional public view. No cloud account and no app per camera brand. It runs on a small Linux board (such as a Raspberry Pi or Orange Pi), a PC or a Mac, natively or in Docker.
+
+<p align="center">
+  <img src="docs/screenshots/grid.webp" alt="The camera grid: nine cameras in a 3×3 grid, eight live and one offline" width="100%">
+</p>
+<p align="center"><sub>The camera grid. All screenshots show test-pattern cameras, not real ones.</sub></p>
 
 - **One page for all cameras.** A live grid of every camera with its status (Live, Waiting, Asleep, Offline…), on desktop, tablet and phone. It can be installed as an app (PWA).
 - **Full screen.** Swipe or ←/→ to switch camera; double-tap or pinch to zoom to 400% and drag to look around; Tapo sound with volume; V380 dual-lens **Top / Bottom / Both**.
@@ -8,6 +19,35 @@ Watch your Tapo and V380 Wi-Fi cameras live in any web browser on your own netwo
 - **Public view.** Share one layout at `/public` without the password: video only, with a limit on how many people watch at once. The signed-in grid shows how many are watching.
 - **Managed in the browser.** Add, edit, switch off and reorder cameras, change the page password and the site name, all under **⋯ → Settings**. Changes apply with one button, restarting only what changed.
 - **Kind to cameras.** Each camera has one connection, shared by every viewer, and only cameras on screen stream. Tapo logins are rate-limited (Tapo cameras lock their login after repeated attempts), and V380 cameras get a rest between logins.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fullscreen.webp" alt="Full screen view of a dual-lens V380 camera zoomed to 150%, with the Top, Bottom and Both lens buttons"></td>
+    <td width="50%"><img src="docs/screenshots/phone.webp" alt="Two phone screens: every camera one per row, and the View menu with a public layout"></td>
+  </tr>
+  <tr>
+    <td><b>Full screen.</b> Zoom up to 400%, drag to look around, and pick the lens on a dual-lens V380.</td>
+    <td><b>On a phone.</b> One camera per row, and the View menu to switch layouts.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/editor.webp" alt="The layout editor: a layout named Back of the house with four cameras in a 2×2 grid"></td>
+    <td><img src="docs/screenshots/public.webp" alt="The public view: four cameras in a 2×2 grid, with no menu or settings"></td>
+  </tr>
+  <tr>
+    <td><b>Layouts.</b> Name a set of cameras, add them with a tap, drag them into place and pick a grid size.</td>
+    <td><b>Public view.</b> One layout at <code>/public</code>, video only, without the password.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/settings.webp" alt="Settings, Cameras tab: nine cameras with their status, on/off switches, Edit and Remove"></td>
+    <td><img src="docs/screenshots/settings-layouts.webp" alt="Settings, Layouts tab: the Outside layout switched public, with a limit of 10 public viewers"></td>
+  </tr>
+  <tr>
+    <td><b>Settings → Cameras.</b> Add, edit, switch off and reorder cameras in the browser.</td>
+    <td><b>Settings → Layouts.</b> Choose the public layout and how many people may watch it at once.</td>
+  </tr>
+</table>
 
 ## How it works
 
