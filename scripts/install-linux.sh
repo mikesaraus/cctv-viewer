@@ -17,6 +17,10 @@
 #   --settings-from CIDRS  networks that may change settings, comma-separated,
 #                          e.g. 192.168.1.0/24 (default: the previous install's,
 #                          else this machine's network, asked when run in a terminal)
+#   --full-from CIDRS      networks that may use more than the public view; anyone
+#                          else gets only /public. Comma-separated, e.g.
+#                          192.168.1.0/24, or "all" for no limit (default: the
+#                          previous install's, else all)
 #   --port N               the page's port (default 8090)
 #   --memory SIZE          memory cap for the whole service, systemd MemoryMax
 #                          (default 512M)
@@ -41,14 +45,15 @@ die() { echo "install-linux: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 usage() { sed -n '2,/^set -eu/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-FROM='' PORT='' MEMORY='' V380='' BUILD=auto
+FROM='' FULL='' PORT='' MEMORY='' V380='' BUILD=auto
 while [ $# -gt 0 ]; do
   case $1 in
-    --settings-from|--port|--memory)
+    --settings-from|--full-from|--port|--memory)
       [ $# -ge 2 ] || die "$1 needs a value"
-      case $1 in --settings-from) FROM=$2 ;; --port) PORT=$2 ;; --memory) MEMORY=$2 ;; esac
+      case $1 in --settings-from) FROM=$2 ;; --full-from) FULL=$2 ;; --port) PORT=$2 ;; --memory) MEMORY=$2 ;; esac
       shift ;;
     --settings-from=*) FROM=${1#*=} ;;
+    --full-from=*) FULL=${1#*=} ;;
     --port=*) PORT=${1#*=} ;;
     --memory=*) MEMORY=${1#*=} ;;
     --no-v380) V380=0 ;;
@@ -143,7 +148,7 @@ if [ "$(id -u)" != 0 ]; then
   have sudo || die "run this as root"
   echo "== installing (needs sudo)"
   if [ "$V380" = 1 ]; then v=--v380; else v=--no-v380; fi
-  exec sudo sh "$0" --no-build $v ${FROM:+--settings-from "$FROM"} ${PORT:+--port "$PORT"} ${MEMORY:+--memory "$MEMORY"}
+  exec sudo sh "$0" --no-build $v ${FROM:+--settings-from "$FROM"} ${FULL:+--full-from "$FULL"} ${PORT:+--port "$PORT"} ${MEMORY:+--memory "$MEMORY"}
 fi
 
 detect_network() {
@@ -156,9 +161,11 @@ detect_network() {
 # Options not given: keep the previous install's, else the defaults.
 if [ -f "$UNIT" ]; then
   [ -n "$FROM" ] || FROM=$(sed -n 's/.*-settings-from[ =]\([^ \\]*\).*/\1/p' "$UNIT" | head -n1)
+  [ -n "$FULL" ] || FULL=$(sed -n 's/.*-full-from[ =]\([^ \\]*\).*/\1/p' "$UNIT" | head -n1)
   [ -n "$PORT" ] || PORT=$(sed -n 's/.*-listen[ =][^ \\]*:\([0-9][0-9]*\).*/\1/p' "$UNIT" | head -n1)
   [ -n "$MEMORY" ] || MEMORY=$(sed -n 's/^MemoryMax=//p' "$UNIT" | head -n1)
 fi
+FULL=${FULL:-all}
 PORT=${PORT:-8090}
 MEMORY=${MEMORY:-512M}
 if [ -z "$FROM" ]; then
@@ -177,6 +184,7 @@ fi
 case $PORT in ''|*[!0-9]*) die "--port: not a number: $PORT" ;; esac
 [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "--port: out of range: $PORT"
 case $FROM in *[!0-9A-Fa-f:./,]*) die "--settings-from: not a list of networks like 192.168.1.0/24: $FROM" ;; esac
+case $FULL in all) ;; ''|*[!0-9A-Fa-f:./,]*) die "--full-from: not \"all\" or a list of networks like 192.168.1.0/24: $FULL" ;; esac
 case $MEMORY in infinity) ;; ''|*[!0-9KMGT%]*) die "--memory: use a size like 512M: $MEMORY" ;; esac
 
 # The service user; its home holds the settings and the log.
@@ -220,7 +228,7 @@ TMPUNIT=$(mktemp)
 trap 'rm -f "$TMPUNIT"' EXIT
 {
   echo "$MARK Running it again rewrites this"
-  echo "# file and keeps -settings-from, -listen, MemoryMax and V380 support."
+  echo "# file and keeps -settings-from, -full-from, -listen, MemoryMax and V380 support."
   echo "[Unit]"
   echo "Description=CCTV Viewer"
   echo "After=network-online.target"
@@ -233,7 +241,12 @@ trap 'rm -f "$TMPUNIT"' EXIT
   echo "  -go2rtc $OPT/go2rtc \\"
   [ "$V380" = 0 ] || echo "  -decoder $OPT/v380/V380Decoder \\"
   echo "  -listen :$PORT \\"
-  echo "  -settings-from $FROM"
+  if [ "$FULL" = all ]; then
+    echo "  -settings-from $FROM"
+  else
+    echo "  -settings-from $FROM \\"
+    echo "  -full-from $FULL"
+  fi
   [ "$V380" = 0 ] || echo "Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1"
   echo "Restart=on-failure"
   echo "RestartSec=5"

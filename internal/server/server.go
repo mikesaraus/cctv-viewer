@@ -25,6 +25,7 @@ import (
 type Deps struct {
 	Live         *live.Manager
 	SettingsFrom []netip.Prefix // networks (besides loopback) that may write settings and run setup
+	FullFrom     []netip.Prefix // networks (besides loopback) that get more than the public view; none = everyone
 	Logf         func(string, ...any)
 	Auth         *auth.Auth
 	Hub          *hub.Hub
@@ -63,6 +64,9 @@ type Camera struct {
 //	GET  /api/ws?src=  (session required) -> d.WS
 //	other /api/ paths  -> 404
 //	everything else    -> d.Static, unknown paths -> index.html (no session needed)
+//
+// With d.FullFrom set, visitors outside it get only the public view (see
+// publicOnly), whatever their session.
 func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/login", d.Auth.HandleLogin)
@@ -94,7 +98,7 @@ func New(d Deps) http.Handler {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
 	mux.Handle("/", spa(d.Static, d.siteName, d.publicName))
-	return withBuild(pageBuild(d.Static), mux)
+	return withBuild(pageBuild(d.Static), publicOnly(d.FullFrom, d.Static, mux))
 }
 
 // pageAsset finds the files index.html loads from /assets/ (script and

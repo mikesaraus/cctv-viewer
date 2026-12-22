@@ -121,6 +121,7 @@ Give every camera a fixed address (a DHCP reservation on your router).
 
 - The page password is stored as a hash. Camera logins are stored in `secrets.env`, readable only by the service's user (mode 600 in a mode 700 folder), and are masked in the log.
 - Changing settings and first-time setup are only allowed from the server itself and the networks in `-settings-from` (default `192.168.0.0/24`). Other networks can sign in and watch, but not change anything.
+- To share `/public` with a wider network (guests, a Wi-Fi hotspot) without showing them the rest, list your own networks in `-full-from`, e.g. `-full-from 192.168.1.0/24`. Visitors from anywhere else (and not on the server itself) get only `/public`: other pages send them there, and every other API call, including sign-in, answers 403. The default is no limit. Like `-settings-from`, it goes by the visitor's address as the server sees it, so behind a reverse proxy or NAT every visitor counts as the proxy.
 - The page uses plain HTTP. Keep it on your local network, or put it behind a reverse proxy with HTTPS if you open it further.
 - `/public` needs no password while a layout is public.
 
