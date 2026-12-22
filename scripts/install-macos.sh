@@ -17,6 +17,10 @@
 #   --settings-from CIDRS  networks that may change settings, comma-separated,
 #                          e.g. 192.168.1.0/24 (default: the previous install's,
 #                          else this Mac's network)
+#   --full-from CIDRS      networks that may use more than the public view; anyone
+#                          else gets only /public. Comma-separated, e.g.
+#                          192.168.1.0/24, or "all" for no limit (default: the
+#                          previous install's, else all)
 #   --port N               the page's port (default 8090)
 #   --config-dir DIR       the settings folder (default ~/.config/cctv-viewer)
 #   --no-v380, --v380      without or with V380 support (default: with, or as before)
@@ -36,14 +40,15 @@ die() { echo "install-macos: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 usage() { sed -n '2,/^set -eu/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-FROM='' PORT='' CONFDIR='' V380='' BUILD=auto
+FROM='' FULL='' PORT='' CONFDIR='' V380='' BUILD=auto
 while [ $# -gt 0 ]; do
   case $1 in
-    --settings-from|--port|--config-dir)
+    --settings-from|--full-from|--port|--config-dir)
       [ $# -ge 2 ] || die "$1 needs a value"
-      case $1 in --settings-from) FROM=$2 ;; --port) PORT=$2 ;; --config-dir) CONFDIR=$2 ;; esac
+      case $1 in --settings-from) FROM=$2 ;; --full-from) FULL=$2 ;; --port) PORT=$2 ;; --config-dir) CONFDIR=$2 ;; esac
       shift ;;
     --settings-from=*) FROM=${1#*=} ;;
+    --full-from=*) FULL=${1#*=} ;;
     --port=*) PORT=${1#*=} ;;
     --config-dir=*) CONFDIR=${1#*=} ;;
     --no-v380) V380=0 ;;
@@ -152,6 +157,8 @@ mac_network() {
 
 # ---- 2. Options: given, else the previous install's, else defaults ----
 [ -n "$FROM" ] || FROM=$(prev -settings-from)
+[ -n "$FULL" ] || FULL=$(prev -full-from)
+FULL=${FULL:-all}
 [ -n "$PORT" ] || PORT=$(prev -listen | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p')
 if [ -z "$CONFDIR" ]; then
   c=$(prev -config)
@@ -173,6 +180,7 @@ fi
 case $PORT in ''|*[!0-9]*) die "--port: not a number: $PORT" ;; esac
 [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "--port: out of range: $PORT"
 case $FROM in *[!0-9A-Fa-f:./,]*) die "--settings-from: not a list of networks like 192.168.1.0/24: $FROM" ;; esac
+case $FULL in all) ;; ''|*[!0-9A-Fa-f:./,]*) die "--full-from: not \"all\" or a list of networks like 192.168.1.0/24: $FULL" ;; esac
 if [ -n "$CONFDIR" ]; then
   mkdir -p "$CONFDIR"
   CONFDIR=$(cd "$CONFDIR" && pwd)
@@ -231,6 +239,7 @@ trap 'rm -f "$TMPPL"' EXIT
   if [ "$V380" = 1 ]; then arg -decoder; arg "$APP/v380/V380Decoder"; fi
   arg -listen; arg ":$PORT"
   arg -settings-from; arg "$FROM"
+  if [ "$FULL" != all ]; then arg -full-from; arg "$FULL"; fi
   if [ -n "$CONFDIR" ]; then arg -config; arg "$CONFDIR/cameras.conf"; fi
   for x in "$@"; do arg "$x"; done
   echo '  </array>'

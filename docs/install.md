@@ -174,13 +174,14 @@ Without `--settings-from` it suggests the machine's own network (and asks, when 
 | Option | Default | |
 |---|---|---|
 | `--settings-from CIDRS` | the machine's network | networks that may change settings |
+| `--full-from CIDRS` | `all` | networks that may use more than the public view; others get only `/public` (`all`: no limit) |
 | `--port N` | `8090` | the page's port |
 | `--memory SIZE` | `512M` | the memory cap for the whole service (`MemoryMax`) |
 | `--no-v380` | V380 support on | install without the V380 decoder (Tapo cameras only) |
 | `--build` | | rebuild the gateway and the decoder even if `bin/` has them |
 | `--no-build` | | install the files in `bin/` as they are |
 
-**Update:** `git pull`, then run `scripts/install-linux.sh` again. It rebuilds what changed, keeps your settings, and keeps the options of the last install (`--settings-from`, `--port`, `--memory`, V380 support) unless you give them again.
+**Update:** `git pull`, then run `scripts/install-linux.sh` again. It rebuilds what changed, keeps your settings, and keeps the options of the last install (`--settings-from`, `--full-from`, `--port`, `--memory`, V380 support) unless you give them again.
 
 **Remove:** `scripts/uninstall-linux.sh` stops and removes the service and `/opt/cctv-viewer`, and keeps the settings and the `cctv` user, so installing again picks up where you left off. `scripts/uninstall-linux.sh --purge` also deletes the settings, the log and the user (it asks first; `--yes` skips the question).
 
@@ -263,7 +264,7 @@ To run it in the background, starting when you log in (a launchd agent; no sudo 
 scripts/install-macos.sh --settings-from 192.168.1.0/24
 ```
 
-Like the Linux script, it builds or downloads what is missing from `bin/`, then copies the programs to `~/.local/share/cctv-viewer`, writes `~/Library/LaunchAgents/local.cctv-viewer.plist`, starts it and prints the address. It takes `--settings-from`, `--port`, `--no-v380`, `--build` and `--no-build` as above, plus `--config-dir DIR` for a settings folder other than `~/.config/cctv-viewer`. Other `cctv-viewer serve` flags go after `--`. Run it again after `git pull` to update; it keeps the last install's options. `scripts/uninstall-macos.sh` removes it and keeps the settings (`--purge` deletes them too).
+Like the Linux script, it builds or downloads what is missing from `bin/`, then copies the programs to `~/.local/share/cctv-viewer`, writes `~/Library/LaunchAgents/local.cctv-viewer.plist`, starts it and prints the address. It takes `--settings-from`, `--full-from`, `--port`, `--no-v380`, `--build` and `--no-build` as above, plus `--config-dir DIR` for a settings folder other than `~/.config/cctv-viewer`. Other `cctv-viewer serve` flags go after `--`. Run it again after `git pull` to update; it keeps the last install's options. `scripts/uninstall-macos.sh` removes it and keeps the settings (`--purge` deletes them too).
 
 The agent runs only while you are logged in. The first time, macOS may ask whether `cctv-viewer` may accept incoming connections and find devices on your local network: allow both, or other devices can't open the page and the cameras stay offline. (System Settings → Network → Firewall, and Privacy & Security → Local Network.)
 

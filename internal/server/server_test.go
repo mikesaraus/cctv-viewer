@@ -96,7 +96,7 @@ func (l *logLines) all() string {
 	return strings.Join(l.l, "\n")
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, setDeps ...func(*Deps)) *fixture {
 	t.Helper()
 	clock := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	now := func() time.Time { return clock }
@@ -166,14 +166,17 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	logs := &logLines{}
+	deps := Deps{Live: lm, Logf: logs.logf, SettingsFrom: mustPrefixes(t, "192.168.0.0/24"), Auth: a, Hub: h, Reach: rm, WS: ws, Groups: gs, Site: st, PublicWS: pub,
+		Static: fstest.MapFS{
+			"index.html":           {Data: []byte(indexHTML)},
+			"assets/app.js":        {Data: []byte("console.log(1)")},
+			"manifest.webmanifest": {Data: []byte(`{"name":"CCTV Viewer","short_name":"CCTV","display":"standalone"}`)},
+		}}
+	for _, set := range setDeps {
+		set(&deps)
+	}
 	f := &fixture{
-		eng: eng, live: lm, auth: a, logs: logs,
-		h: New(Deps{Live: lm, Logf: logs.logf, SettingsFrom: mustPrefixes(t, "192.168.0.0/24"), Auth: a, Hub: h, Reach: rm, WS: ws, Groups: gs, Site: st, PublicWS: pub,
-			Static: fstest.MapFS{
-				"index.html":           {Data: []byte(indexHTML)},
-				"assets/app.js":        {Data: []byte("console.log(1)")},
-				"manifest.webmanifest": {Data: []byte(`{"name":"CCTV Viewer","short_name":"CCTV","display":"standalone"}`)},
-			}}),
+		eng: eng, live: lm, auth: a, logs: logs, h: New(deps),
 		hub: h, groups: gs, site: st, pub: pub, clock: &clock,
 	}
 	rec := f.do(t, "POST", "/api/login", `{"password":"test-page-pw"}`, nil)

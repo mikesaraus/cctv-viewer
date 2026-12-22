@@ -15,6 +15,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -284,6 +285,7 @@ func run(ctx context.Context, args []string) error {
 	v380API := flags.String("go2rtc-v380-api", "127.0.0.1:1985", "API address of the second go2rtc, the one for V380 cameras")
 	logPath := flags.String("log-file", "", "also write the log to this file, mode 600, moved to .1 at start when over 5 MB (default <run dir>/cctv-viewer.log; \"-\" for none)")
 	settingsFrom := flags.String("settings-from", "192.168.0.0/24", "networks (besides this machine) that may change settings and run first-run setup, comma list of CIDRs")
+	fullFrom := flags.String("full-from", "", "networks (besides this machine) that may use more than the public view, comma list of CIDRs; others get only /public (default: everyone)")
 	resetPw := flags.Bool("reset-password", false, "clear the page password so the page offers first-run setup again")
 	v380Rest := flags.Duration("v380-rest", 30*time.Second, "how long a V380 camera rests after a disconnect before the next login (V380 cameras wedge on a quick re-login)")
 	runDir := flags.String("run-dir", "", "directory (mode 700) for the generated go2rtc configs and the log (default <user cache dir>/cctv-viewer)")
@@ -340,6 +342,12 @@ func run(ctx context.Context, args []string) error {
 	allowFrom, err := server.ParsePrefixes(*settingsFrom)
 	if err != nil {
 		return fmt.Errorf("-settings-from: %w", err)
+	}
+	var fullNets []netip.Prefix // nil: no limit
+	if strings.TrimSpace(*fullFrom) != "" {
+		if fullNets, err = server.ParsePrefixes(*fullFrom); err != nil {
+			return fmt.Errorf("-full-from: %w", err)
+		}
 	}
 	if *go2rtcBin == "" {
 		return errors.New("serve: -go2rtc is required")
@@ -540,7 +548,7 @@ func run(ctx context.Context, args []string) error {
 	server.PruneLayouts(lm, gs, logger.Printf)
 
 	srv := httpServer(server.New(server.Deps{
-		Live: lm, SettingsFrom: allowFrom, Logf: logger.Printf,
+		Live: lm, SettingsFrom: allowFrom, FullFrom: fullNets, Logf: logger.Printf,
 		Auth: a, Hub: h, Reach: rm, WS: ws, Static: web.Dist, Groups: gs, Site: st, PublicWS: ws,
 	}), logger)
 	go func() {
